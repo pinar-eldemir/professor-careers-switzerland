@@ -1,50 +1,19 @@
 """
-PUBLIC COPY (GitHub). The lists of Swiss institutions are empty here, because some entries name
-small employers: swiss_place() keeps only city names and OTHER_REGION_RULES is empty. The
-published map (index.html) was built with the full lists, so a rebuild with this copy places
-more Swiss institutions under "Switzerland (other)" and leaves more language regions not coded.
-The coded data are not published; the script documents how the map was built.
-
-build_career_map.py  -  interactive career map for the thesis (version of 25 November 2026)
-
-WHAT CHANGED SINCE 11 NOVEMBER
-- Field comes from the column "field" of the corrected master data (1 SSH, 2 STEM, 3 Health), as in
-  Chapters 4 and 5. Before, it came from field_2025 or the faculty, and the 28 professors of UZH's
-  Faculty of Business, Economics and Informatics stayed "SSH/STEM".
-- University comes from academic_institution_2025, the column behind the thesis counts (ETHZ 172,
-  UZH 136). Before, it came from the ID prefix (ETHZ 173, UZH 135): one professor differs, listed
-  in the new sheet university_conflicts.
-- Time is counted from the highest degree, as in Chapter 4 (the first PhD; for professors without a
-  PhD, the latest graduation year of their highest other degree).
-- New, computed with the rules of the Chapter 4 scripts so that the figures match the thesis:
-  the order of the main positions (the groups of Table 12) and professorships held before the
-  appointment.
-- New on the page: colour and filter by the order of positions, a view "Stages before the
-  appointment", two panels in Dimensions, a footer with version, citation and DOI.
-- New sheets in the checks workbook: thesis_checks (the map's figures next to the thesis figures)
-  and university_conflicts.
-- Country code "ja" (not a country code) is read as Japan ("jp") and listed in the sheet codes.
-- Option --d3: the drawing library inside the page, so that the map opens without internet, as
-  the map of 19 November did.
+build_career_map.py  -  animated career map for Chapter 4 (version of 11 November 2026)
 
 LOGIC
 1. Input. MASTER_DATA (sheets degrees_wide and positions; one row per professor in
    degrees_wide, one row per position in positions). Every cell is read as text and
    trimmed. The page template is inside this file; the world outline comes from
    world.json or from an earlier built map page (--world accepts both).
-2. People (485). University from academic_institution_2025 (1 USI, 2 UZH, 3 UNIL, 4 ETHZ),
-   the column the thesis counts use (ETHZ 172, UZH 136, UNIL 121, USI 56); the ID prefix
-   (CH0005 UNIL, CH0009 UZH, CH0010 USI, CH0012 ETHZ) only if it is empty. Professors whose
-   ID prefix points to another university are listed in the sheet university_conflicts.
-   Field from "field" (1 SSH, 2 STEM, 3 Health); only if it is empty, from field_2025 or
-   the faculty code (coding scheme A.14). Gender 1 = Female, 2 = Male.
-   Career path 1-4 = Internationals, Transiters, Returners, Nationals.
+2. People (485). University from the ID prefix (CH0005 UNIL, CH0009 UZH, CH0010 USI,
+   CH0012 ETHZ). Field from field_2025 where it is filled (1 SSH, 2 STEM, 3 Health),
+   otherwise from the faculty code (coding scheme A.14); UZH's Faculty of Business,
+   Economics and Informatics stays "SSH/STEM" until it is decided. Gender 1 = Female,
+   2 = Male. Career path 1-4 = Internationals, Transiters, Returners, Nationals.
    Appointment = first_faculty_appointment_start (A.16), the first professorship at the
    hiring university. Entry rank = first_faculty_appointment_title (A.18).
    PhD year = the earliest PhD graduation year (phd, phd_2, phd_3).
-   Highest degree year = the PhD year; for professors with no PhD recorded, the latest
-   graduation year of the highest other degree (master, then bachelor). A PhD recorded
-   without a year gives no year (as in Chapter 4: 476 professors with both years).
 3. Degrees become steps (bachelor, master, PhD, habilitation, with _2.._4). End year =
    graduation year. Start year = the start year in the CV; if missing, it is estimated
    from the graduation year: bachelor 3, master 2, PhD 4, habilitation 1 year. A degree
@@ -77,32 +46,15 @@ LOGIC
    appointment. A mark on the map moves along its spine; a move is a change of place
    between two consecutive spine steps, counted at each level of space.
 8. Sector: HEI (type_institution = 1) or outside higher education (0), as coded.
-9. Chapter 4 measures, from the positions sheet with the rules of the Chapter 4 scripts
-   (ch4_common.py): positions before the first professorship (timing_relative_to_first_
-   faculty_position = 1) with a start year, not starting after the appointment year; end
-   year "Present" = 2025, then cut at the appointment year.
-   - Order of the main positions (Table 12). Main positions after the highest degree
-     (timing_relative_to_highest_degree = 3) are put on stages: 1 Teaching/Research
-     assistant; 2 Postdoc, Fellowship; 3 Lecturer, Senior collaborator, Researcher,
-     Privatdozent; 4 Faculty. Practitioner positions are not on a stage. Each professor goes
-     into the first group that fits: no main position after the highest degree; at least one
-     practitioner position; a lower stage after a higher one (the lower position starts in a
-     later year than the higher one and not before it ended); otherwise rising order, by the
-     highest stage: postdoc (1 or 2), below the professorship (3), professorship elsewhere (4).
-   - Earlier professorship: any Faculty position kept by these rules, abroad, in
-     Switzerland, or both.
-10. Outputs: one self-contained HTML page and a checks workbook (sheets people, steps and
-   checks, including thesis_checks). --public writes a page without identifiers,
-   institution names, job titles and faculties (the GitHub version).
+9. Outputs: one self-contained HTML page and a checks workbook (sheets people and steps,
+   used by the analysis scripts ch4_rq1..rq4, plus checks). --public writes a page
+   without identifiers, institution names, job titles and faculties.
 
 Usage (PowerShell):
-  python build_career_map.py --data MASTER_DATA_12112026_corrected.xlsx --world world.json --d3 d3.min.js --out career_map_ch4.html --checks career_map_ch4_checks.xlsx
-  python build_career_map.py --data MASTER_DATA_12112026_corrected.xlsx --world world.json --d3 d3.min.js --out index.html --public
+  python build_career_map.py --data MASTER_DATA_09112026.xlsx --world world.json --out career_map_ch4.html --checks career_map_ch4_checks.xlsx
+  python build_career_map.py --data MASTER_DATA_09112026.xlsx --world world.json --out career_map_ch4_public.html --public
 Optional: --swiss-regions file.xlsx (columns institution, region = de / fr / it / de-fr)
-overrides the language region of Swiss institutions; --version (default 1.0.0) and --doi
-(e.g. 10.5281/zenodo.1234567, once Zenodo has given one) are shown in the page footer.
---d3 d3.min.js puts the drawing library inside the page, so the map opens without internet
-(only the Excel download needs it). Without --d3 the page loads d3 from cdnjs.
+overrides the language region of Swiss institutions.
 """
 import argparse
 import datetime
@@ -114,9 +66,6 @@ from pathlib import Path
 import pandas as pd
 
 UNI = {"CH0005": "UNIL", "CH0009": "UZH", "CH0010": "USI", "CH0012": "ETHZ"}
-UNI_CODE = {"1": "USI", "2": "UZH", "3": "UNIL", "4": "ETHZ"}   # academic_institution_2025
-# title in the page footer ("Cite as", shown once a DOI is given); keep it equal to the reference in the thesis
-CITE_TITLE = "Professor careers in Switzerland: Interactive career map and analysis scripts"
 UNI_NAME = {"UNIL": "University of Lausanne", "UZH": "University of Zurich",
             "USI": "Università della Svizzera italiana", "ETHZ": "ETH Zurich"}
 HIRING_LANG = {"ETHZ": "de", "UZH": "de", "UNIL": "fr", "USI": "it"}
@@ -147,24 +96,8 @@ PHASE_CODE = {"1": "before", "2": "during", "3": "after"}
 DEG_LEVEL = {"bachelor": 1, "master": 2, "phd": 3, "habilitation": 4}
 DEG_LABEL = {"bachelor": "Bachelor", "master": "Master", "phd": "PhD", "habilitation": "Habilitation"}
 DEG_LEN = {"bachelor": 3, "master": 2, "phd": 4, "habilitation": 1}
-# Chapter 4: stages of the main positions (Table 12) and the groups, in the order shown on the page
-STAGE = {"Teaching/Research assistant": 1, "Postdoc": 2, "Fellowship": 2, "Lecturer": 3, "Senior collaborator": 3,
-         "Researcher": 3, "Privatdozent": 3, "Faculty": 4}
-SEQ_GROUPS = ["Rising order: postdoc", "Rising order: below the professorship", "Rising order: professorship elsewhere",
-              "At least one practitioner position", "A lower stage after a higher one",
-              "No main position after the highest degree"]
-# figures reported in the thesis (Chapter 4, draft of 23-24 Nov 2026), for the sheet thesis_checks
-THESIS = {"professors": 485, "university": {"ETHZ": 172, "UZH": 136, "UNIL": 121, "USI": 56}, "field": {"SSH": 184, "STEM": 201, "Health": 100},
-          "career_path": {"Internationals": 199, "Transiters": 114, "Returners": 105, "Nationals": 67},
-          "entry_rank": {"Assistant Professor": 258, "Associate Professor": 116, "Full Professor": 111},
-          "women": 207, "years_n": 476, "years_median": 8, "years_iqr": "6-13",
-          "years_by_university": "7 / 9 / 9 / 12", "years_by_field": "7 / 8 / 12", "years_by_rank": "7 / 11 / 15",
-          "seq_groups": [86, 131, 125, 94, 19, 30],
-          "earlier_any": 173, "earlier_abroad": 147, "earlier_ch": 32, "earlier_both": 6,
-          "full_if_abroad": "75 of 147", "full_if_only_ch": "10 of 26"}
 LANG_FIX = {"dr": "de"}            # typo in the language lists ("dr, fr, it, rm")
 COUNTRY_FIX = {"uk": "gb"}
-COUNTRY_TYPO = {"ja": "jp"}       # codes that are not ISO 3166 codes (one PhD in Japan coded "ja"); listed in the sheet codes
 SWISS_REGION_LANGS = {"de": {"de"}, "fr": {"fr"}, "it": {"it"}, "de-fr": {"de", "fr"}}
 SWISS_REGION_NODE = {"de": "CH-de", "fr": "CH-fr", "it": "CH-it", "de-fr": "CH-bi", None: "CH-nc"}
 
@@ -192,9 +125,6 @@ def country_of(v, eterid=None):
         note = f"two codes '{s}': first used"
         s = s.split(",")[0].strip()
     s = COUNTRY_FIX.get(s, s)
-    if s in COUNTRY_TYPO:
-        note = f"code '{s}' is not a country code: read as '{COUNTRY_TYPO[s]}'"
-        s = COUNTRY_TYPO[s]
     if not s and eterid and re.fullmatch(r"[A-Z]{2}\d{4}", eterid):
         s = eterid[:2].lower()
         note = "country from ETER ID"
@@ -209,121 +139,6 @@ def langs_of(v):
         if t and t not in out:
             out.append(t)
     return out
-
-
-def highest_degree_year(r):
-    """Year of the highest degree, as in Chapter 4: the earliest PhD year; with no PhD recorded, the
-    latest graduation year of the highest other degree (master, then bachelor)."""
-    phd_years = [year(r.get(c)) for c in ("phd_graduation_year", "phd_graduation_year_2", "phd_graduation_year_3")]
-    phd_years = [y for y in phd_years if y]
-    if phd_years or any(txt(r.get(c)) for c in ("phd_institution", "phd_institution_2", "phd_institution_3")):
-        return (min(phd_years) if phd_years else None), "PhD"
-    for lv in ("master", "bachelor"):
-        ys = [year(r.get(f"{lv}_graduation_year{sfx}")) for sfx in ("", "_2", "_3", "_4")]
-        ys = [y for y in ys if y]
-        if ys:
-            return max(ys), lv.capitalize()
-    return None, None
-
-
-def ch4_measures(pos, people):
-    """Order of the main positions (Table 12) and earlier professorships, with the rules of the
-    Chapter 4 scripts. Returns {id: (group, earlier professorship)} and the number of main positions
-    of types without a stage (expected 0)."""
-    appt = {p["id"]: p["appointment"] for p in people}
-    rows = []
-    for _, r in pos.iterrows():
-        pid = txt(r.get("profile_identifier"))
-        if pid not in appt or txt(r.get("timing_relative_to_first_faculty_position")) != "1":
-            continue
-        sy = year(r.get("start_year"))
-        a = appt[pid]
-        if sy is None or (a is not None and sy > a):
-            continue
-        ey = 2025 if (txt(r.get("end_year")) or "").lower() == "present" else year(r.get("end_year"))
-        if ey is not None and a is not None:
-            ey = min(ey, a)
-        code = txt(r.get("all_positions"))
-        rows.append({"id": pid, "type": POSITION_TYPE.get(int(code)) if code and code.isdigit() else None,
-                     "main": txt(r.get("main_positions")) == "1",
-                     "after": txt(r.get("timing_relative_to_highest_degree")) == "3",
-                     "start": sy, "end": ey, "country": (txt(r.get("country")) or "").lower()})
-    by = {}
-    for q in rows:
-        by.setdefault(q["id"], []).append(q)
-    out, other_types = {}, 0
-    for pid in appt:
-        mine = by.get(pid, [])
-        main = [q for q in mine if q["after"] and q["main"]]
-        staged = [q for q in main if q["type"] in STAGE]
-        other_types += sum(1 for q in main if q["type"] not in STAGE and q["type"] != "Practitioner")
-        back = any(STAGE[lo["type"]] < STAGE[hi["type"]] and lo["start"] > hi["start"]
-                   and lo["start"] >= (hi["end"] if hi["end"] is not None else float("inf"))
-                   for hi in staged for lo in staged)
-        top = max((STAGE[q["type"]] for q in staged), default=None)
-        if not main:
-            g = SEQ_GROUPS[5]
-        elif any(q["type"] == "Practitioner" for q in main):
-            g = SEQ_GROUPS[3]
-        elif back:
-            g = SEQ_GROUPS[4]
-        elif top == 4:
-            g = SEQ_GROUPS[2]
-        elif top == 3:
-            g = SEQ_GROUPS[1]
-        elif top in (1, 2):
-            g = SEQ_GROUPS[0]
-        else:
-            g = None
-        fac = [q for q in mine if q["type"] == "Faculty"]
-        ab = any(q["country"] != "ch" for q in fac)
-        ch = any(q["country"] == "ch" for q in fac)
-        out[pid] = (g, "Both" if ab and ch else "Abroad" if ab else "Switzerland" if ch else None)
-    return out, other_types
-
-
-def thesis_checks(people):
-    """The map's figures next to the figures reported in the thesis."""
-    import statistics
-    import numpy as np
-    rows = []
-
-    def add(check, value, thesis):
-        rows.append({"check": check, "map": value, "thesis": thesis, "same": "yes" if str(value) == str(thesis) else "NO"})
-
-    def med(v):
-        m = statistics.median(v) if v else None
-        return int(m) if m is not None and float(m).is_integer() else m
-    add("professors", len(people), THESIS["professors"])
-    for k in ("university", "field", "career_path", "entry_rank"):
-        for v, t in THESIS[k].items():
-            add(f"{k}: {v}", sum(1 for p in people if p[k] == v), t)
-    add("women", sum(1 for p in people if p["gender"] == "Female"), THESIS["women"])
-    yrs = {p["id"]: p["appointment"] - p["hd_year"] for p in people if p["appointment"] and p["hd_year"]}
-    v = list(yrs.values())
-    add("years from the highest degree to the appointment: professors", len(v), THESIS["years_n"])
-    add("years: median", med(v), THESIS["years_median"])
-    q1, q3 = np.percentile(v, [25, 75])
-    add("years: interquartile range", f"{q1:g}-{q3:g}", THESIS["years_iqr"])
-    by = lambda key, vals: " / ".join(str(med([yrs[p["id"]] for p in people if p["id"] in yrs and p[key] == x])) for x in vals)
-    add("years: median ETHZ / UZH / UNIL / USI", by("university", ["ETHZ", "UZH", "UNIL", "USI"]), THESIS["years_by_university"])
-    add("years: median STEM / SSH / Health", by("field", ["STEM", "SSH", "Health"]), THESIS["years_by_field"])
-    add("years: median assistant / associate / full", by("entry_rank", ["Assistant Professor", "Associate Professor", "Full Professor"]),
-        THESIS["years_by_rank"])
-    for g, t in zip(SEQ_GROUPS, THESIS["seq_groups"]):
-        add(f"order of positions: {g}", sum(1 for p in people if p["seq_group"] == g), t)
-    e = [p["earlier_prof"] for p in people]
-    add("earlier professorship: any", sum(1 for x in e if x), THESIS["earlier_any"])
-    add("earlier professorship: abroad (incl. both)", sum(1 for x in e if x in ("Abroad", "Both")), THESIS["earlier_abroad"])
-    add("earlier professorship: Switzerland (incl. both)", sum(1 for x in e if x in ("Switzerland", "Both")), THESIS["earlier_ch"])
-    add("earlier professorship: both", sum(1 for x in e if x == "Both"), THESIS["earlier_both"])
-    ab = [p for p in people if p["earlier_prof"] in ("Abroad", "Both")]
-    chs = [p for p in people if p["earlier_prof"] == "Switzerland"]
-    add("full professors among those with one abroad", f"{sum(1 for p in ab if p['entry_rank'] == 'Full Professor')} of {len(ab)}",
-        THESIS["full_if_abroad"])
-    add("full professors among those with one only in Switzerland",
-        f"{sum(1 for p in chs if p['entry_rank'] == 'Full Professor')} of {len(chs)}", THESIS["full_if_only_ch"])
-    return rows
 
 
 # ---------------------------------------------------------------- Swiss places and regions
@@ -351,13 +166,17 @@ def swiss_place(name, eterid, hei):
         return "UZH", "name"
     if "university of lausanne" in n or "université de lausanne" in n or re.search(r"\bunil\b", n):
         return "UNIL", "name"
-    if any(has(n, k) for k in ["ticino", "lugano", "bellinzona", "locarno", "mendrisio"]):   # public copy: city names only
+    if any(has(n, k) for k in ["eoc", "supsi", "ior", "irb", "research in biomedicine", "researchinbiomedicine", "ticino",
+                            "lugano", "bellinzona", "locarno", "mendrisio", "ente ospedaliero", "oncology institute",
+                            "cardiocentro", "iosi"]):
         return "Ticino (other)", "name"
-    rules = [("Zurich (other)", ["zurich", "zürich"]),   # public copy: city names only
-             ("Bern", ["bern"]),
-             ("Basel", ["basel"]),
-             ("Lausanne (other)", ["lausanne"]),
-             ("Geneva", ["geneva", "genève", "geneve"]),
+    rules = [("Zurich (other)", ["zurich", "zürich", "wetzikon", "eawag", "empa", "usz", "balgrist", "ibm research",
+                                 "google", "disney research", "hfh", "swiss federal laboratories for materials",
+                                 "zhaw", "kinderspital", "triemli"]),
+             ("Bern", ["bern", "insel", "tiefenau", "world trade institute"]),
+             ("Basel", ["basel", "bruderholz", "tropical", "liestal", "mieschler", "miescher", "roche", "actelion"]),
+             ("Lausanne (other)", ["lausanne", "epfl", "polytechnique fédérale", "chuv", "vaud"]),
+             ("Geneva", ["geneva", "genève", "geneve", "cern", "graduate institute", "world health organization"]),
              ("Fribourg", ["fribourg"]),
              ("Neuchâtel", ["neuch"]),
              ("St. Gallen", ["gallen"]),
@@ -372,7 +191,21 @@ PLACE_REGION = {"ETHZ": "de", "UZH": "de", "Zurich (other)": "de", "Bern": "de",
                 "Lucerne": "de", "UNIL": "fr", "Lausanne (other)": "fr", "Geneva": "fr", "Neuchâtel": "fr",
                 "USI": "it", "Ticino (other)": "it", "Fribourg": "de-fr"}
 # institutions outside the city places: location named in the institution's name or well known
-OTHER_REGION_RULES = []   # public copy: empty (the full list names small employers; it is kept with the data)
+OTHER_REGION_RULES = [
+    ("de", ["chur", "graubünden", "graubunden", "davos", "birmensdorf", "wsl", "wald schnee", "paul scherrer",
+            "solothurn", "aarau", "baden district", "rheinfelden", "horgen", "lachen", "walenstadt", "oetwil",
+            "langnau", "emmental", "bussnang", "ilanz", "winterthur", "schaffhausen",
+            "wädenswil", "swiss re", "credit suisse", "swiss national bank", "nagra", "gerzensee",
+            "federal department of foreign affairs", "innosuisse", "swiss national science foundation", "snsf",
+            "siemens schweiz", "physikalisch-meteorologisches", "visp", "htw chur", "phbern", "schulverlag",
+            "schulthess", "colenco", "stadler"]),
+    ("fr", ["sion", "martigny", "idiap", "vevey", "nestl", "montreux", "tramelan", "st-imier", "saint-imier", "boudry",
+            "yverdon", "delémont", "delemont", "jura", "valais", "hes-so", "haute école", "haute ecole",
+            "western switzerland", "romandie", "elca informatique", "suisse occidentale", "urbamonde", "archeodunum",
+            # French-language names of courts, notaries and law firms (location inferred from the language)
+            "avocats", "notaire", "tribunal"]),
+    ("de-fr", ["biel", "bienne"]),
+]
 
 
 def swiss_region(name, place, override):
@@ -406,9 +239,6 @@ def build(args):
 
     people, steps, left, after, appt_chk, code_notes, eter_conf = [], [], [], [], [], [], []
     swiss_inst = {}
-    from collections import Counter
-    field_from = Counter()
-    uni_conf = []
 
     def space(pid, uni, country, eterid, name, langs_cell, src, hei=True):
         c, note = country_of(country, eterid)
@@ -438,22 +268,12 @@ def build(args):
 
     for _, r in deg.iterrows():
         pid = txt(r["identifier"])
-        coded, pre = UNI_CODE.get(txt(r.get("academic_institution_2025")) or ""), UNI.get((pid or "")[:6])
-        uni = coded or pre
-        if not pid or not uni:
+        if not pid or pid[:6] not in UNI:
             continue
-        if coded and pre and coded != pre:
-            uni_conf.append({"id": pid, "university (academic_institution_2025, used)": coded, "university (ID prefix)": pre,
-                             "academic_faculty_department_2025": txt(r.get("academic_faculty_department_2025")),
-                             "field": txt(r.get("field")),
-                             "first faculty position in positions": None})
+        uni = UNI[pid[:6]]
         fac_code = txt(r.get("academic_faculty_department_2025"))
         fac = FACULTY[uni].get(int(fac_code)) if fac_code and fac_code.isdigit() else None
-        field = (FIELD_CODE.get(txt(r.get("field")) or "") or FIELD_CODE.get(txt(r.get("field_2025")) or "")
-                 or (fac.split("|")[0] if fac else None))
-        field_from["field" if FIELD_CODE.get(txt(r.get("field")) or "") else
-                   "field_2025" if FIELD_CODE.get(txt(r.get("field_2025")) or "") else "faculty" if fac else "none"] += 1
-        hd_year, hd_kind = highest_degree_year(r)
+        field = FIELD_CODE.get(txt(r.get("field_2025")) or "") or (fac.split("|")[0] if fac else None)
         appt = year(r.get("first_faculty_appointment_start"))
         entry = ENTRY.get(txt(r.get("first_faculty_appointment_title")) or "", None)
         phd_years = [year(r.get(c)) for c in ["phd_graduation_year", "phd_graduation_year_2", "phd_graduation_year_3"]]
@@ -462,8 +282,7 @@ def build(args):
         people.append({"id": pid, "university": uni, "field": field, "faculty": fac.split("|")[1] if fac else None,
                        "gender": GENDER.get((txt(r.get("gender")) or "").lower()),
                        "career_path": CAREER_PATH.get(txt(r.get("career_path")) or ""),
-                       "appointment": appt, "phd_year": phd_year, "hd_year": hd_year, "hd_kind": hd_kind,
-                       "entry_rank": entry})
+                       "appointment": appt, "phd_year": phd_year, "entry_rank": entry})
         # degrees
         degs = []
         for lv in ["bachelor", "master", "phd", "habilitation"]:
@@ -520,16 +339,6 @@ def build(args):
                           "lang_same": True})
 
     P = {p["id"]: p for p in people}
-    ch4, other_types = ch4_measures(pos, people)
-    for p in people:
-        p["seq_group"], p["earlier_prof"] = ch4.get(p["id"], (None, None))
-    info = {"field_from": dict(field_from), "main positions without a stage (expected 0)": other_types}
-    for c in uni_conf:      # where the coded first faculty position is, to help decide which university is right
-        f = pos[(pos["profile_identifier"].map(txt) == c["id"]) & (pos["timing_relative_to_first_faculty_position"].map(txt) == "2")]
-        c["first faculty position in positions"] = "; ".join(f"{txt(r.get('title'))}, {txt(r.get('institution'))}, {txt(r.get('start_year'))}"
-                                                            for _, r in f.iterrows()) or None
-    info["university_conflicts"] = pd.DataFrame(uni_conf, columns=["id", "university (academic_institution_2025, used)",
-        "university (ID prefix)", "academic_faculty_department_2025", "field", "first faculty position in positions"])
     code2 = {}
     for _, r in pos.iterrows():
         pid = txt(r.get("profile_identifier"))
@@ -588,7 +397,7 @@ def build(args):
     S["order"] = S.groupby("id").cumcount() + 1
     S = S.drop(columns=["level"])
     return people, S, pd.DataFrame(left), pd.DataFrame(after), pd.DataFrame(appt_chk), pd.DataFrame(code_notes), \
-        pd.DataFrame(sorted(swiss_inst.values(), key=lambda d: (d["region"] != "", -d["n_steps"]))), pd.DataFrame(eter_conf), info
+        pd.DataFrame(sorted(swiss_inst.values(), key=lambda d: (d["region"] != "", -d["n_steps"]))), pd.DataFrame(eter_conf)
 
 
 def world_of(path):
@@ -601,7 +410,7 @@ def world_of(path):
     return m.group(1)
 
 
-def page_data(people, S, public, version=None, doi=None):
+def page_data(people, S, public):
     keep = ["id", "type", "title", "institution", "place", "country_node", "lang_node", "lang_same", "year_start",
             "year_end", "est", "spine", "order", "phase", "hei", "app"]
     rows = []
@@ -613,7 +422,7 @@ def page_data(people, S, public, version=None, doi=None):
             elif hasattr(v, "item"):
                 d[k] = v.item()
         rows.append(d)
-    ppl = [{k: v for k, v in p.items() if k != "hd_kind"} for p in people]
+    ppl = [dict(p) for p in people]
     if public:
         rnd = random.Random(20261111)
         ids = [p["id"] for p in ppl]
@@ -629,8 +438,7 @@ def page_data(people, S, public, version=None, doi=None):
                 d["institution"] = ("Degree" if d["type"] in DEG_LABEL.values() else
                                     "Higher education institution" if d["hei"] else
                                     "Organisation outside higher education" if d["hei"] is False else "Organisation")
-    return {"sample": "ch4", "public": public, "made": datetime.date.today().isoformat(), "version": version, "doi": doi, "cite_title": CITE_TITLE,
-            "people": ppl, "steps": rows}
+    return {"sample": "ch4", "public": public, "made": datetime.date.today().isoformat(), "people": ppl, "steps": rows}
 
 
 def main():
@@ -641,22 +449,15 @@ def main():
     ap.add_argument("--checks", help="the checks workbook to write (.xlsx)")
     ap.add_argument("--public", action="store_true", help="page without identifiers, institution names, titles, faculties")
     ap.add_argument("--swiss-regions", help="optional .xlsx with columns institution, region (de / fr / it / de-fr)")
-    ap.add_argument("--version", default="1.0.0", help="version shown in the page footer (default 1.0.0)")
-    ap.add_argument("--doi", help="Zenodo DOI shown in the page footer, e.g. 10.5281/zenodo.1234567")
-    ap.add_argument("--d3", help="d3.min.js (d3 version 7): put the drawing library inside the page, so that the map "
-                                 "opens without internet and does not depend on a website in the archived copy")
     ap.add_argument("--template", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
-    people, S, left, after, appt_chk, codes, swiss, eter_conf, info = build(args)
-    data = page_data(people, S, args.public, args.version, args.doi)
-    checks = thesis_checks(people)
+    people, S, left, after, appt_chk, codes, swiss, eter_conf = build(args)
+    data = page_data(people, S, args.public)
     tpl = Path(args.template).read_text(encoding="utf-8") if args.template else TEMPLATE
     assert "/*DATA*/" in tpl and "/*WORLD*/" in tpl, "template placeholders missing"
     page = tpl.replace("/*DATA*/", json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     page = page.replace("/*WORLD*/", world_of(args.world))
-    if args.d3:
-        page = inline_d3(page, args.d3)
     Path(args.out).write_text(page, encoding="utf-8")
 
     n_deg = int(S["edu"].sum())
@@ -679,34 +480,20 @@ def main():
         ("appointment checks (A.16 vs the coded first appointment)", len(appt_chk)),
         ("Swiss steps whose ETER ID disagrees with the name", len(eter_conf)),
         ("field still 'SSH/STEM'", sum(1 for p in people if p["field"] == "SSH/STEM")),
-        ("professors whose ID prefix points to another university (sheet university_conflicts)", len(info["university_conflicts"])),
-        ("field taken from (column: professors)", ", ".join(f"{k}: {v}" for k, v in info["field_from"].items())),
-        ("professors with a year for the highest degree", sum(1 for p in people if p["hd_year"])),
-        ("main positions of types without a stage (expected 0)", info["main positions without a stage (expected 0)"]),
-        ("thesis checks that differ (sheet thesis_checks)", sum(1 for c in checks if c["same"] != "yes")),
     ]
-    print(f"written {args.out} ({len(page) / 1e6:.1f} MB{', public version' if args.public else ''}"
-          f"{', d3 inside the page (opens without internet)' if args.d3 else ', d3 from the internet'})")
+    print(f"written {args.out} ({len(page) / 1e6:.1f} MB{', public version' if args.public else ''})")
     for k, v in summary:
         print(f"  {k}: {v}")
-    for _, c in info["university_conflicts"].iterrows():
-        print(f"  CHECK: {c['id']} is coded at {c.iloc[1]} (academic_institution_2025) but its ID prefix says {c.iloc[2]}; "
-              f"first faculty position: {c.iloc[5]}")
-    for c in checks:
-        if c["same"] != "yes":
-            print(f"  DIFFERS FROM THE THESIS: {c['check']}: map {c['map']}, thesis {c['thesis']}")
     if args.checks:
         about = pd.DataFrame([
             ("Made", datetime.datetime.now().strftime("%Y-%m-%d %H:%M") + f" from {xl_name(args.data)} by build_career_map.py"),
-            ("people", "One row per professor: id, university, field (column field), faculty, gender, career_path, appointment (A.16), phd_year (earliest PhD), hd_year and hd_kind (highest degree, as in Chapter 4), entry_rank (A.18), seq_group (order of the main positions, Table 12) and earlier_prof (professorship before the appointment: Abroad, Switzerland, Both), both with the rules of the Chapter 4 scripts."),
-            ("thesis_checks", "The map's figures next to the figures reported in the thesis (Chapter 4). 'same' = yes when they agree."),
+            ("people", "One row per professor: id, university, field, faculty, gender, career_path, appointment (A.16), phd_year (earliest PhD), entry_rank (A.18)."),
             ("steps", "One row per degree, position or appointment, up to the first professorship. spine = degree, main or faculty position, or the appointment; edu = degree; hei = sector (True = HEI); est = estimated start or end year; app = the appointment; phase = before / during / after the PhD; country_node, place (institution level), lang_node, lang_same (True = in the hiring university's language area; empty = not coded)."),
             ("swiss_institutions", "Every Swiss institution with its map place and language region and the rule used. Empty region = not coded: fill a file with columns institution, region and pass it with --swiss-regions."),
             ("left_out", "Degrees and positions not on the map (no year or no country)."),
             ("after_appointment", "Positions and degrees that began after the first professorship (not part of the career)."),
             ("appointment_check", "Professors whose coded first-appointment position is missing or starts in another year than A.16."),
             ("codes", "Cells whose country code was fixed or derived."),
-            ("university_conflicts", "Professors whose ID prefix (CH0005 UNIL, CH0009 UZH, CH0010 USI, CH0012 ETHZ) points to another university than academic_institution_2025. The map uses academic_institution_2025, like the thesis; correct the master if the coded university is wrong."),
             ("eterid_conflicts", "Swiss steps whose ETER ID points to another place than the institution name (the name is used). Many positions outside the four universities carry the ETER ID of the professor's own university."),
             ("summary", "Counts of this run."),
         ], columns=["sheet", "content"])
@@ -719,10 +506,8 @@ def main():
             after.to_excel(xw, sheet_name="after_appointment", index=False)
             appt_chk.to_excel(xw, sheet_name="appointment_check", index=False)
             codes.to_excel(xw, sheet_name="codes", index=False)
-            info["university_conflicts"].to_excel(xw, sheet_name="university_conflicts", index=False)
             eter_conf.to_excel(xw, sheet_name="eterid_conflicts", index=False)
             pd.DataFrame(summary, columns=["check", "value"]).to_excel(xw, sheet_name="summary", index=False)
-            pd.DataFrame(checks).to_excel(xw, sheet_name="thesis_checks", index=False)
             for ws in xw.book.worksheets:
                 ws.freeze_panes = "A2"
                 for col in ws.columns:
@@ -735,32 +520,6 @@ def xl_name(p):
     return Path(p).name
 
 
-D3_TAG = '<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>'
-D3_LICENSE = """d3 (https://d3js.org), Copyright 2010-2023 Mike Bostock. ISC License:
-Permission to use, copy, modify, and/or distribute this software for any purpose
-with or without fee is hereby granted, provided that the above copyright notice
-and this permission notice appear in all copies.
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
-FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
-OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
-TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
-THIS SOFTWARE."""
-
-
-def inline_d3(page, path):
-    """Replace the link to d3 on the internet by the library itself (with its license)."""
-    lib = Path(path).read_text(encoding="utf-8")
-    if "d3js.org v7" not in lib[:300]:
-        raise SystemExit(f"{path} does not look like d3 version 7 (d3.min.js from https://d3js.org)")
-    if "</script" in lib.lower():
-        raise SystemExit(f"{path} cannot be put inside the page")
-    if D3_TAG not in page:
-        raise SystemExit("the link to d3 is missing in the page template")
-    return page.replace(D3_TAG, "<script>/*\n" + D3_LICENSE + "\n*/\n" + lib + "\n</script>")
-
-
 KNOWN_NODES = {"CH", "AR", "AT", "AU", "BE", "BH", "BO", "BR", "CA", "CL", "CM", "CN", "CO", "CZ", "DE", "DK", "EC",
                "EG", "ES", "FI", "FR", "GB", "GR", "HK", "HR", "HU", "IE", "IL", "IN", "IR", "IS", "IT", "JM", "JP",
                "KG", "KR", "LB", "LI", "LU", "MG", "MT", "MW", "MX", "MY", "NL", "NO", "NZ", "PL", "PT", "RO", "RS",
@@ -768,7 +527,17 @@ KNOWN_NODES = {"CH", "AR", "AT", "AU", "BE", "BH", "BO", "BR", "CA", "CL", "CM",
 
 # ---------------------------------------------------------------- page template (HTML, CSS, JavaScript)
 # /*DATA*/ and /*WORLD*/ are replaced by the data and the world outline when the page is built.
-TEMPLATE = r'''<title>Professor careers in Switzerland: an interactive map</title>
+TEMPLATE = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Interactive career map of 485 professors recruited at ETH Zurich, University of Zurich, University of Lausanne, and USI (2017–2025). PhD Dissertation by Pınar Eldemir, Università della Svizzera italiana.">
+<meta property="og:title" content="Paths to the Professorship in Switzerland · Interactive Career Map">
+<meta property="og:description" content="Explore 485 academic careers in space and time across ETHZ, UZH, UNIL, and USI (2017–2025).">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230f2742'/><circle cx='16' cy='16' r='5' fill='%232a78d6'/><circle cx='10' cy='12' r='2.5' fill='%23e34948'/><circle cx='22' cy='20' r='2.5' fill='%231baf7a'/></svg>">
+<title>Professor Career Map</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
@@ -890,7 +659,6 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .search input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:7px;padding:5px 9px;width:150px}
 .dimbox{display:grid;gap:12px}
 .dimbox[hidden],.main[hidden],.lower[hidden],.imgtools[hidden]{display:none}
-.grp[hidden]{display:none}   /* the faculty filter in the public version */
 .dimhead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-end;justify-content:space-between}
 .dtitle{font-size:18px;margin:0;color:var(--ink);letter-spacing:0;text-transform:none}
 .dimctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -949,29 +717,51 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .browse select{max-width:170px}
 .browse .n{color:var(--ink-3);font-size:12px;font-variant-numeric:tabular-nums}
 #grp{display:block;width:100%;cursor:pointer}
-.foot{color:var(--ink-2);font-size:13px;line-height:1.45;border-top:1px solid var(--rule);padding-top:10px;display:grid;gap:4px}
-.foot b{color:var(--ink)}
-.foot a{color:inherit}
-#stg{display:block;width:100%;min-width:640px;height:auto}
-.stg-ax text{fill:var(--ink-3);font-size:11px}
-.stg-ax line,.stg-ax path{stroke:var(--rule)}
-.stg-title{fill:var(--ink);font-size:15px;font-weight:700}
-.stg-sub{fill:var(--ink-3);font-size:12px}
-.stg-lab{fill:var(--ink-2);font-size:11.5px}
-.stg-halo{paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round;fill:var(--ink-2)}
-.stg-ref{stroke:var(--ink-3);stroke-dasharray:3 3}
-.lg-sw{display:inline-block;width:10px;height:10px;border-radius:2px}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto}}
+
+/* Upgraded GitHub Pages UI enhancements */
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.topactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ghlink{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink-2);background:var(--paper);border:1px solid var(--rule);border-radius:7px;padding:5px 10px;font-size:13px;font-weight:500}
+.ghlink:hover{color:var(--ink);border-color:var(--ink-3)}
+.presets{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:8px 14px}
+.preset{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--rule);color:var(--ink-2);transition:all .15s ease}
+.preset:hover{border-color:var(--ink-3);color:var(--ink)}
+.preset[aria-pressed="true"]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.resetbtn{margin-left:auto;font-size:12.5px;color:var(--ink-2);background:transparent;border:1px dashed var(--rule)}
+.resetbtn:hover{border-color:var(--ink-3);color:var(--ink)}
+.card,.controls,.mapbox,.tlbox,.presets{box-shadow:0 1px 2px rgba(15,39,66,.04)}
+footer.sitefoot{margin-top:8px;padding-top:14px;border-top:1px solid var(--rule);display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;font-size:12.5px;color:var(--ink-3)}
+footer.sitefoot a{color:var(--ink-2);text-decoration:underline;text-underline-offset:2px}
+
 </style>
+</head>
+<body>
 
 <div class="wrap">
   <header>
-    <div>
-      <div class="kicker">ETHZ · UZH · UNIL · USI · <span id="npeople"></span> <span id="sampletxt">professors recruited 2017–2025</span></div>
-      <h1>Careers in space and time, from the first degree to the first professorship</h1>
-      <p class="sub">Each mark is one professor, moving to a new place when a degree or a main position begins. Hollow circle = in a degree; filled circle = position at a higher education institution (HEI); square = position outside higher education. A career ends with the first professorship at the hiring university.</p>
+    <div style="flex:1 1 560px">
+      <div class="toprow">
+        <div class="kicker">ETHZ · UZH · UNIL · USI · <span id="npeople"></span> <span id="sampletxt">professors recruited 2017–2025</span></div>
+        <div class="topactions">
+          <button type="button" id="themeBtn" aria-label="Toggle dark mode">Dark mode</button>
+          <a class="ghlink" href="https://github.com/pinar-eldemir/professor-careers-switzerland" target="_blank" rel="noopener">GitHub Repo ↗</a>
+        </div>
+      </div>
+      <h1>Paths to the Professorship in Switzerland: Careers in Space and Time</h1>
+      <p class="sub">Interactive companion to Chapter 4 of <em>A Quantitative Approach to Professorial Recruitment and Academic Careers in Switzerland</em> (Pınar Eldemir, USI, 2026). Each mark is one professor moving from their earliest degree to their first professorship. Press <b>Space</b> to play/pause or use the guided thesis views below.</p>
     </div>
   </header>
+
+  <div class="presets" role="group" aria-label="Guided Chapter 4 views">
+    <span class="lbl">Chapter 4 views</span>
+    <button type="button" class="preset" id="pr-arrival" aria-pressed="false">1. Arrival at appointment (Yr 0)</button>
+    <button type="button" class="preset" id="pr-5yr" aria-pressed="false">2. Five years before appointment (−5)</button>
+    <button type="button" class="preset" id="pr-lang" aria-pressed="false">3. Mobility vs. Language areas</button>
+    <button type="button" class="preset" id="pr-rank" aria-pressed="false">4. Tenure track vs. Chair system</button>
+    <button type="button" class="preset" id="pr-conc" aria-pressed="false">5. Fragmentation &amp; concurrent roles</button>
+    <button type="button" class="resetbtn" id="resetAll">Reset filters</button>
+  </div>
 
   <div class="controls" role="group" aria-label="Animation controls">
     <div class="time">
@@ -1004,15 +794,15 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="grp"><span class="lbl">Time</span>
       <div class="seg" role="group" aria-label="Time axis">
         <button type="button" id="m-cal" aria-pressed="true">Calendar</button>
-        <button type="button" id="m-phd" aria-pressed="false">Years since highest degree</button>
+        <button type="button" id="m-phd" aria-pressed="false">Years since PhD</button>
         <button type="button" id="m-rel" aria-pressed="false">Years to appointment</button>
       </div>
     </div>
     <div class="grp"><span class="lbl">Speed</span>
       <select id="speed" aria-label="Speed"><option value="1">Slow</option><option value="2.2" selected>Normal</option><option value="4.5">Fast</option></select>
     </div>
-    <div class="grp"><span class="lbl">Color by</span>
-      <select id="colby" aria-label="Color the marks by"><option value="field" selected>Field</option><option value="university">University</option><option value="career_path">Career path</option><option value="lang">Language area</option><option value="seq">Order of positions</option></select>
+    <div class="grp"><span class="lbl">Colour by</span>
+      <select id="colby" aria-label="Colour the marks by"><option value="field" selected>Field</option><option value="university">University</option><option value="career_path">Career path</option><option value="lang">Language area</option></select>
     </div>
     <div class="grp"><span class="lbl">Career path</span><div class="chips" id="chips"></div></div>
     <div class="grp"><span class="lbl">University</span>
@@ -1035,11 +825,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="grp"><span class="lbl">Entry rank</span>
       <select id="rank" aria-label="Rank at entry"><option value="">All ranks</option></select>
     </div>
-    <div class="grp"><span class="lbl">Order of positions</span>
-      <select id="seqf" aria-label="Order of the main positions (thesis Table 12)"><option value="">All groups</option></select>
-    </div>
     <div class="grp search"><span class="lbl">Find ID</span>
-      <input id="q1" list="ids" placeholder="ID" aria-label="Find a person by ID" autocomplete="off">
+      <input id="q1" list="ids" placeholder="e.g. CH0010-1" aria-label="Find a person by ID" autocomplete="off">
       <span class="lbl">Compare with</span>
       <input id="q2" list="ids" placeholder="second ID" aria-label="Compare with a second person by ID" autocomplete="off">
       <button type="button" id="qclear">Clear</button>
@@ -1056,7 +843,6 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
       <button type="button" id="view-map" aria-pressed="true">Map</button>
       <button type="button" id="view-tl" aria-pressed="false">Individual timeline</button>
       <button type="button" id="view-grp" aria-pressed="false">Group overview</button>
-      <button type="button" id="view-stg" aria-pressed="false">Stages before the appointment</button>
       <button type="button" id="view-dim" aria-pressed="false">Dimensions</button>
     </div>
     <div class="browse"><span class="lbl">Browse filtered</span>
@@ -1086,7 +872,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
       </div>
     </div>
     <div class="tlbox" id="grpbox" hidden>
-      <canvas id="grp" role="img" aria-label="One row per professor in the current filter, aligned on the first professorship, colored by the number of institutions with a position each year"></canvas>
+      <canvas id="grp" role="img" aria-label="One row per professor in the current filter, aligned on the first professorship, coloured by the number of institutions with a position each year"></canvas>
       <div class="legend" style="position:static;margin-top:8px;display:inline-flex" aria-label="Group overview legend">
         <span><svg width="14" height="12" aria-hidden="true"><rect x="1" y="2" width="12" height="8" style="fill:var(--rule)"/></svg>In education only</span>
         <span><svg width="14" height="12" aria-hidden="true"><rect x="1" y="2" width="12" height="8" style="fill:var(--g1)"/></svg>1 institution</span>
@@ -1095,15 +881,10 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
         <span><svg width="14" height="12" aria-hidden="true"><rect x="1" y="2" width="12" height="8" style="fill:var(--ink)"/></svg>First professorship</span>
       </div>
     </div>
-    <div class="tlbox" id="stgbox" hidden>
-      <svg id="stg" viewBox="0 0 1000 440" role="img" aria-label="Share of professors in a degree or on each stage, by year before the first professorship"></svg>
-      <div class="legend" id="stgkey" style="position:static;margin-top:8px;display:inline-flex" aria-label="Stages legend"></div>
-      <p class="hint" style="margin-top:8px">Main positions only: visiting stays, mobility during degrees, internships and adjunct roles are not counted. When positions run at the same time, the highest stage counts; a practitioner or other position counts only in years without a position on a stage. Stages as in Table 12 of the thesis: 1 teaching or research assistant; 2 postdoc or fellowship; 3 other positions below the professorship (lecturer, senior collaborator, researcher, Privatdozent); 4 a professorship elsewhere. Approximate: the thesis figures come from the analysis scripts.</p>
-    </div>
     <div class="mapbox" id="mapbox">
       <svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Animated map of the careers of professors recruited by ETHZ, UZH, UNIL and USI"></svg>
       <div class="tip" id="tip" hidden></div>
-      <div class="ckey" id="ckey" aria-label="Color key"></div>
+      <div class="ckey" id="ckey" aria-label="Colour key"></div>
       <div class="legend" aria-label="Map legend">
         <span><svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="4.5" class="lg-hollow"/></svg>Degree</span>
         <span><svg width="14" height="14" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="4.5" class="lg-fill"/></svg>Position at an HEI</span>
@@ -1164,23 +945,24 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
         <li><b>A career</b> starts with the earliest degree in the CV and ends with the first professorship (assistant, associate or full) at the hiring university. Positions that began later are not shown; end years are cut at the appointment.</li>
         <li><b>Marks.</b> Hollow circle = in a degree; filled circle = position at a higher education institution (HEI); square = position outside higher education. A mark moves along the person’s main path: degrees, main positions, faculty posts and the appointment. Visiting stays, mobility during studies, internships and adjunct roles stay off the main path.</li>
         <li><b>Places.</b> <b>Countries</b> treats Switzerland as one place. <b>Language areas</b> splits Switzerland into its German-, French- and Italian-speaking regions (Fribourg and Biel/Bienne bilingual); abroad, places stay countries. <b>Institutions</b> separates ETHZ, UZH, UNIL and USI from other Swiss institutions (grouped by city; Ticino (other) = EOC, SUPSI, IRB, IOR and similar); abroad, institutions are grouped by country.</li>
-        <li><b>Language area of the hiring university</b> (Color by → Language area): a step lies in it when the university’s language (German for ETHZ and UZH, French for UNIL, Italian for USI) is an official language at its location. Abroad: the country’s official languages as coded in the data (so Belgium counts as German-, French- and Dutch-speaking). In Switzerland: the language region of the institution’s location; grey = not coded.</li>
-        <li><b>Time.</b> <b>Calendar</b> years; <b>Years since highest degree</b> (year 0 = the first PhD; for professors without a PhD, their highest degree, as in Chapter 4 of the thesis; people without that year are not shown); <b>Years to appointment</b> (year 0 = the first professorship, so the arrival becomes one shared moment).</li>
-        <li><b>Field</b> is the field coded for each professor in the thesis data (social sciences and humanities, STEM, health), the same as in Chapters 4 and 5.</li>
+        <li><b>Language area of the hiring university</b> (Colour by → Language area): a step lies in it when the university’s language (German for ETHZ and UZH, French for UNIL, Italian for USI) is an official language at its location. Abroad: the country’s official languages as coded in the data (so Belgium counts as German-, French- and Dutch-speaking). In Switzerland: the language region of the institution’s location; grey = not coded.</li>
+        <li><b>Time.</b> <b>Calendar</b> years; <b>Years since PhD</b> (year 0 = the first PhD; people without a PhD year are not shown); <b>Years to appointment</b> (year 0 = the first professorship, so the arrival becomes one shared moment).</li>
         <li><b>Degree start years</b> come from the CV where it gives them; otherwise they are estimated from graduation (bachelor −3, master −2, PhD −4, habilitation −1 years). Estimated bars are dashed in the timeline.</li>
-        <li><b>Positions held at the same time</b>: a dotted line goes from a person to any other place where they hold a position in the same year, and a ring marks the person. Color = purpose: two countries; two sectors (HEI and outside higher education, same country); other. Visiting stays, mobility during degrees, internships and traineeships are not counted. A “transition” purpose is not separated yet.</li>
+        <li><b>Positions held at the same time</b>: a dotted line goes from a person to any other place where they hold a position in the same year, and a ring marks the person. Colour = purpose: two countries; two sectors (HEI and outside higher education, same country); other. Visiting stays, mobility during degrees, internships and traineeships are not counted. A “transition” purpose is not separated yet.</li>
         <li><b>Phase</b> keeps only the steps before, during or after the PhD. Positions use the coded phase (relative to the highest degree); degrees: PhD = during, habilitation = after, other degrees before or after by completion year. Without a PhD, the highest degree takes the PhD’s place.</li>
-        <li><b>Individual timeline</b>: one person’s degrees and positions as bars, one row per place, with the PhD and the first professorship marked. Colored ticks under the bars = years with positions at two or more institutions, by purpose. “Compare with” stacks a second person on the same time axis.</li>
-        <li><b>Group overview</b>: everyone in the current filter as one thin row, aligned on the first professorship and sorted by years from the highest degree; color = number of institutions with a position that year. Click a row to open that person’s timeline.</li>
+        <li><b>Individual timeline</b>: one person’s degrees and positions as bars, one row per place, with the PhD and the first professorship marked. Coloured ticks under the bars = years with positions at two or more institutions, by purpose. “Compare with” stacks a second person on the same time axis.</li>
+        <li><b>Group overview</b>: everyone in the current filter as one thin row, aligned on the first professorship and sorted by years from the PhD; colour = number of institutions with a position that year. Click a row to open that person’s timeline.</li>
         <li><b>Moves and careers</b>: every move (with its phase), where people were just before the appointment (<b>Recruited from</b>), arrivals and departures per place (<b>Balance</b>), the most common sequences of places (<b>Paths</b>) and moves per group (<b>Mobility</b>), all at the current place level. Click a column to sort; <b>Copy table</b> copies it for Excel or Word.</li>
-        <li><b>Order of positions</b> (Color by, filter, Dimensions) puts each career in one of the groups of Table 12 of the thesis, by the order of the main positions between the highest degree and the appointment: stages in rising order (highest stage: postdoc, a position below the professorship, or a professorship elsewhere), at least one practitioner position, a lower stage after a higher one, or no main position after the highest degree. It is computed with the rules of the Chapter 4 scripts, so the counts match the thesis.</li>
-        <li><b>Stages before the appointment</b> shows, for each of the 20 years before the first professorship, the share of professors in a degree or on each stage, for the current filters.</li>
-        <li><b>Dimensions</b> compares groups (field, university, entry rank, gender, cohort, career path, order of positions) on space and time. The figures on this page are approximate and meant for exploration, except the panels marked “as in the thesis” (years from the highest degree, order of positions, earlier professorships), which follow the rules of the Chapter 4 scripts. Every figure in the thesis comes from the analysis scripts.</li>
+        <li><b>Dimensions</b> compares groups (field, university, entry rank, gender, cohort, career path) on space and time. The figures on this page are approximate and meant for exploration: every figure in the thesis comes from the analysis scripts.</li>
         <li><b>Graph: Download PNG / Copy image</b> saves the map, timeline or group overview you are looking at, with the filters and year written underneath.</li>
       </ul>
     </div>
   </div>
-  <footer class="foot" id="about"></footer>
+
+  <footer class="sitefoot">
+    <div><b>Citation:</b> Eldemir, P. (2026). <em>Paths to the professorship in Switzerland: Interactive career map</em>. PhD Dissertation, Università della Svizzera italiana (USI). Licensed under CC BY 4.0.</div>
+    <div>Privacy-preserving public release (anonymized IDs <code>P001–P485</code>; institution names, job titles, and faculties removed per SNSF DMP).</div>
+  </footer>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -1193,12 +975,8 @@ const SHAPE={Internationals:d3.symbolCircle,Transiters:d3.symbolSquare,Returners
 const SVAR={Internationals:"--s1",Transiters:"--s2",Returners:"--s3",Nationals:"--s4",Others:"--s5"};
 const FCOL={SSH:"--s1",STEM:"--s2",Health:"--s3","SSH/STEM":"--s5"};
 const UCOL={ETHZ:"--s1",UZH:"--s2",UNIL:"--s3",USI:"--s4"};
-// order of the main positions between the highest degree and the appointment (thesis Table 12)
-const SEQG=["Rising order: postdoc","Rising order: below the professorship","Rising order: professorship elsewhere","At least one practitioner position","A lower stage after a higher one","No main position after the highest degree"];
-const SCOL={"Rising order: postdoc":"--s1","Rising order: below the professorship":"--s3","Rising order: professorship elsewhere":"--pc","At least one practitioner position":"--ps","A lower stage after a higher one":"--po","No main position after the highest degree":"--s4"};
-const RISING=new Set(SEQG.slice(0,3));
 let COLBY="field";
-const colVar=(p,step)=>COLBY==="university"?UCOL[p.university]:COLBY==="seq"?(SCOL[p.seq_group]||"--s5"):COLBY==="career_path"?(SVAR[p.career_path]||"--s5"):COLBY==="lang"?(step&&step.lang_same===true?"--s1":step&&step.lang_same===false?"--s4":"--s5"):(FCOL[p.field]||"--s5");
+const colVar=(p,step)=>COLBY==="university"?UCOL[p.university]:COLBY==="career_path"?(SVAR[p.career_path]||"--s5"):COLBY==="lang"?(step&&step.lang_same===true?"--s1":step&&step.lang_same===false?"--s4":"--s5"):(FCOL[p.field]||"--s5");
 const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const PLACES={ // lat, lon (Swiss cities slightly schematic so they don't overlap)
  "USI":[46.0,8.95],"Ticino (other)":[46.42,8.62],"ETHZ":[47.5,8.38],"UZH":[47.4,8.74],"Zurich (other)":[47.24,8.5],
@@ -1260,10 +1038,10 @@ function computeMoves(){tblDirty=true;for(const p of people){
 computeMoves();
 const yMin=d3.min(people,p=>p.spineAll.length?p.spineAll[0].t:Infinity);
 const rng=off=>{const v=people.filter(p=>off(p)!=null&&p.spineAll.length);return[Math.floor(d3.min(v,p=>p.spineAll[0].t-off(p))),Math.ceil(d3.max(v,p=>END-off(p)))];};
-const RANGE={cal:[Math.floor(yMin),END],rel:rng(p=>p.appointment),phd:rng(p=>p.hd_year)};
+const RANGE={cal:[Math.floor(yMin),END],rel:rng(p=>p.appointment),phd:rng(p=>p.phd_year)};
 
 // ---------- state ----------
-const st={mode:"cal",T:1995,playing:!matchMedia("(prefers-reduced-motion: reduce)").matches,speed:2.2,paths:new Set(PATHS),fac:"",net:true,conc:false,sel:null,cmp:null,uni:"",field:"",seq:"",view:"map"};
+const st={mode:"cal",T:1995,playing:!matchMedia("(prefers-reduced-motion: reduce)").matches,speed:2.2,paths:new Set(PATHS),fac:"",net:true,conc:false,sel:null,cmp:null,uni:"",field:"",view:"map"};
 // appointment-year range and 5-year cohorts (ending 2025), clipped to the data
 const APPY=people.map(p=>p.appointment).filter(v=>v!=null);
 const YMIN=d3.min(APPY), YMAX=d3.max(APPY);
@@ -1273,8 +1051,8 @@ const inYears=p=>{const y=p.appointment;if(st.yfrom===YMIN&&st.yto===YMAX)return
 const entryOf=p=>p.entry_rank||"Not recorded";
 const genderOf=p=>p.gender||"Not recorded";
 const visible=p=>st.paths.has(p.career_path)&&(!st.uni||p.university===st.uni)&&(!st.field||p.field===st.field)&&(!st.fac||p.university+"|"+p.faculty===st.fac)
-  &&(!st.gender||genderOf(p)===st.gender)&&inYears(p)&&(!st.rank||entryOf(p)===st.rank)&&(!st.seq||p.seq_group===st.seq);
-const offOf=p=>st.mode==="rel"?(p.appointment??NaN):st.mode==="phd"?(p.hd_year??NaN):0;
+  &&(!st.gender||genderOf(p)===st.gender)&&inYears(p)&&(!st.rank||entryOf(p)===st.rank);
+const offOf=p=>st.mode==="rel"?(p.appointment??NaN):st.mode==="phd"?(p.phd_year??NaN):0;
 const localY=p=>st.T+offOf(p);
 
 // ---------- static map ----------
@@ -1345,12 +1123,10 @@ d3.select("#gender").on("change",e=>{st.gender=e.target.value;refreshStatic();})
 d3.select("#yfrom").on("change",setYears);d3.select("#yto").on("change",setYears);
 d3.select("#yn").text(`(${APPY.length})`);
 d3.select("#rank").on("change",e=>{st.rank=e.target.value;refreshStatic();});
-d3.select("#seqf").selectAll("option.o").data(SEQG.filter(g=>people.some(p=>p.seq_group===g))).join("option").attr("class","o").attr("value",d=>d).text(d=>`${d} (${cnt(p=>p.seq_group===d)})`);
-d3.select("#seqf").on("change",e=>{st.seq=e.target.value;refreshStatic();});
 d3.select("#speed").on("change",e=>st.speed=+e.target.value);
 d3.select("#t-net").on("change",e=>{st.net=e.target.checked;});
 d3.select("#t-conc").on("change",e=>{st.conc=e.target.checked;if(!st.conc){gConc.selectAll("*").remove();gHalo.selectAll("*").remove();}});
-function drawKey(){const m=COLBY==="field"?[["SSH","--s1"],["STEM","--s2"],["Health","--s3"],["SSH/STEM (to decide)","--s5"]].filter(([l])=>l!=="SSH/STEM (to decide)"||people.some(p=>p.field==="SSH/STEM")):COLBY==="university"?UNIS.map(u=>[u,UCOL[u]]):COLBY==="career_path"?PATHS.map(k=>[k,SVAR[k]]):COLBY==="seq"?SEQG.map(k=>[k,SCOL[k]]):[["In the hiring university’s language area","--s1"],["In another language area","--s4"],["Not coded","--s5"]];
+function drawKey(){const m=COLBY==="field"?[["SSH","--s1"],["STEM","--s2"],["Health","--s3"],["SSH/STEM (to decide)","--s5"]].filter(([l])=>l!=="SSH/STEM (to decide)"||people.some(p=>p.field==="SSH/STEM")):COLBY==="university"?UNIS.map(u=>[u,UCOL[u]]):COLBY==="career_path"?PATHS.map(k=>[k,SVAR[k]]):[["In the hiring university’s language area","--s1"],["In another language area","--s4"],["Not coded","--s5"]];
   d3.select("#ckey").html(m.map(([l,v])=>`<span><i style="background:var(${v})"></i>${l}</span>`).join(""));}
 function setColby(v){COLBY=v;d3.select("#colby").property("value",v);drawKey();tlKey="";}
 d3.select("#colby").on("change",e=>setColby(e.target.value));
@@ -1361,7 +1137,7 @@ function setMode(m){
   // keep the frame meaningful when switching
   st.T = m==="rel" ? -10 : m==="phd" ? -6 : 1995;
   st.mode=m; ["cal","phd","rel"].forEach(k=>d3.select("#m-"+k).attr("aria-pressed",k===m));
-  scrub.min=RANGE[m][0];scrub.max=RANGE[m][1]; d3.select("#yrsub").text(m==="cal"?"calendar year":m==="phd"?"years since highest degree":"years to appointment");
+  scrub.min=RANGE[m][0];scrub.max=RANGE[m][1]; d3.select("#yrsub").text(m==="cal"?"calendar year":m==="phd"?"years since PhD":"years to appointment");
   for(const p of people){p.dx=null;}
   tlKey="";
 }
@@ -1379,7 +1155,6 @@ function setPlay(v){st.playing=v;playBtn.textContent=v?"Pause":"Play";}
 playBtn.addEventListener("click",()=>{if(!st.playing&&st.T>=RANGE[st.mode][1]-0.01)st.T=RANGE[st.mode][0];setPlay(!st.playing);});
 setPlay(st.playing);
 document.getElementById("npeople").textContent=people.length;
-document.getElementById("q1").placeholder="e.g. "+(DATA.people[0]?DATA.people[0].id:"");
 if(DATA.public){document.getElementById("sampletxt").textContent="professors recruited 2017–2025 · public version (no identifiers, institution names or faculties)";document.getElementById("facgrp").hidden=true;document.getElementById("q1").placeholder="e.g. P001";}
 
 // ---------- per-frame geometry ----------
@@ -1573,7 +1348,7 @@ function refreshStatic(){const n=people.filter(visible).length,big=n<=120;SP=big
 
 // ---------- search by ID ----------
 d3.select("#ids").selectAll("option").data(people.map(p=>p.id).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}))).join("option").attr("value",d=>d);
-function showAll(){st.paths=new Set(PATHS);chips.attr("aria-pressed",true);st.uni="";st.field="";st.fac="";st.gender="";st.rank="";st.seq="";st.yfrom=YMIN;st.yto=YMAX;["#uni","#field","#gender","#rank","#seqf"].forEach(k=>d3.select(k).property("value",""));d3.select("#yfrom").property("value",YMIN);d3.select("#yto").property("value",YMAX);d3.select("#yn").text(`(${APPY.length})`);fillFac();refreshStatic();}
+function showAll(){st.paths=new Set(PATHS);chips.attr("aria-pressed",true);st.uni="";st.field="";st.fac="";st.gender="";st.rank="";st.yfrom=YMIN;st.yto=YMAX;["#uni","#field","#gender","#rank"].forEach(k=>d3.select(k).property("value",""));d3.select("#yfrom").property("value",YMIN);d3.select("#yto").property("value",YMAX);d3.select("#yn").text(`(${APPY.length})`);fillFac();refreshStatic();}
 function pick(which,val){
   const p=byId.get((val||"").trim().toUpperCase());
   if(!p)return false;
@@ -1586,11 +1361,10 @@ d3.select("#q2").on("change",e=>{if(!e.target.value){st.cmp=null;tlKey="";return
 d3.select("#qclear").on("click",()=>{st.sel=null;st.cmp=null;d3.select("#q1").property("value","");d3.select("#q2").property("value","");resetCard();tlKey="";});
 
 // ---------- views ----------
-let sKey="";
-function setView(v){st.view=v;["map","tl","grp","stg","dim"].forEach(k=>d3.select("#view-"+k).attr("aria-pressed",k===v));
+function setView(v){st.view=v;["map","tl","grp","dim"].forEach(k=>d3.select("#view-"+k).attr("aria-pressed",k===v));
   document.querySelector(".main").hidden=v==="dim";document.querySelector(".lower").hidden=v==="dim";document.getElementById("dimbox").hidden=v!=="dim";document.getElementById("viewimg").hidden=v==="dim";if(v==="dim")drawDims();
-  document.getElementById("mapbox").hidden=v!=="map";document.getElementById("tlbox").hidden=v!=="tl";document.getElementById("grpbox").hidden=v!=="grp";document.getElementById("stgbox").hidden=v!=="stg";tlKey="";gKey="";sKey="";}
-d3.select("#view-map").on("click",()=>setView("map"));d3.select("#view-tl").on("click",()=>setView("tl"));d3.select("#view-grp").on("click",()=>setView("grp"));d3.select("#view-dim").on("click",()=>setView("dim"));d3.select("#view-stg").on("click",()=>setView("stg"));
+  document.getElementById("mapbox").hidden=v!=="map";document.getElementById("tlbox").hidden=v!=="tl";document.getElementById("grpbox").hidden=v!=="grp";tlKey="";gKey="";}
+d3.select("#view-map").on("click",()=>setView("map"));d3.select("#view-tl").on("click",()=>setView("tl"));d3.select("#view-grp").on("click",()=>setView("grp"));d3.select("#view-dim").on("click",()=>setView("dim"));
 
 // ---------- individual timeline ----------
 const tl=d3.select("#tl");
@@ -1606,8 +1380,7 @@ const DIMBY=[{k:"field",l:"Field",f:p=>p.field||"Not recorded",order:["SSH","STE
   {k:"entry",l:"Entry rank",f:entryOf,order:ENTRIES},
   {k:"gender",l:"Gender",f:genderOf,order:["Female","Male","Not recorded"]},
   {k:"cohort",l:"Appointment cohort",f:p=>cohortOf(p)||"Not recorded",order:[...COHORTS,"Not recorded"]},
-  {k:"career_path",l:"Career path",f:p=>p.career_path||"Not recorded",order:[...PATHS,"Not recorded"]},
-  {k:"seq",l:"Order of positions",f:p=>p.seq_group||"Not recorded",order:[...SEQG,"Not recorded"]}];
+  {k:"career_path",l:"Career path",f:p=>p.career_path||"Not recorded",order:[...PATHS,"Not recorded"]}];
 let DIM="field", DIMT={};
 const POSTDOC=new Set(["Postdoc","Fellowship"]);
 // positions active at time y (fractional y in the animation, whole years elsewhere), without degrees and short stays
@@ -1616,7 +1389,7 @@ function activePos(p,y,usePhase){return p.steps.filter(q=>!isDeg(q.type)&&!NOT_P
 function purposeOf(act){if(new Set(act.map(q=>q.institution)).size<2)return null;if(new Set(act.map(q=>q.country_node)).size>1)return "c";if(new Set(act.map(q=>q.hei===false)).size>1)return "s";return "o";}
 function dimOf(p){
   if(p._d)return p._d;
-  const appt=p.appointment, phd=p.hd_year, ps=personStats(p);
+  const appt=p.appointment, phd=p.phd_year, ps=personStats(p);
   const before=p.steps.filter(s=>!s.app&&(!appt||s.year_start<=appt));
   const phds=p.steps.filter(s=>s.type==="PhD").sort((a,b)=>a.year_end-b.year_end);
   const phdC=phds.length?phds[0].country_node:null;
@@ -1637,7 +1410,6 @@ function dimOf(p){
 const q=(a,f)=>a.length?Math.round(10*d3.quantile([...a].sort(d3.ascending),f))/10:null;
 const r1=v=>v==null||isNaN(v)?null:Math.round(v*10)/10;
 const share=(a,f)=>{const v=a.filter(x=>x!=null);return v.length?Math.round(100*v.filter(f).length/v.length):null;};
-const share1=(a,f)=>{const v=a.filter(x=>x!=null);return v.length?Math.round(1000*v.filter(f).length/v.length)/10:null;}; // one decimal, as in the thesis tables
 function dimGroups(vis){
   const D=DIMBY.find(d=>d.k===DIM);const g=d3.group(vis,D.f);
   const keys=(D.order||[...g.keys()].sort()).filter(k=>g.has(k));
@@ -1645,22 +1417,22 @@ function dimGroups(vis){
 }
 const PANELS=[
  {k:"overview",t:"Overview",sh:"Overview",note:"One line per group. Percentages use the people with that information recorded. Approximate: the thesis figures come from the analysis scripts.",
-  cols:[{k:"group",l:"Group"},{k:"n",l:"People",num:1},{k:"women",l:"Women %",num:1},{k:"yrs",l:"Median yrs highest degree→professorship",num:1},{k:"phdab",l:"PhD abroad %",num:1},{k:"recab",l:"Last step abroad %",num:1},{k:"internal",l:"Last step at hiring univ. %",num:1},{k:"conc",l:"Positions at the same time %",num:1},{k:"non",l:"Any position outside HE %",num:1},{k:"pd",l:"Postdoc/fellowship %",num:1}],
+  cols:[{k:"group",l:"Group"},{k:"n",l:"People",num:1},{k:"women",l:"Women %",num:1},{k:"yrs",l:"Median yrs PhD→professorship",num:1},{k:"phdab",l:"PhD abroad %",num:1},{k:"recab",l:"Last step abroad %",num:1},{k:"internal",l:"Last step at hiring univ. %",num:1},{k:"conc",l:"Positions at the same time %",num:1},{k:"non",l:"Any position outside HE %",num:1},{k:"pd",l:"Postdoc/fellowship %",num:1}],
   row:(ps,d)=>({n:ps.length,women:share(ps.map(p=>p.gender?p:null),p=>p.gender==="Female"),yrs:q(d.map(x=>x.yrs).filter(v=>v!=null),.5),
     phdab:share(d.map(x=>x.phdCH),v=>v===false),recab:share(d.map(x=>x.origin),v=>v==="abroad"),internal:share(d.map(x=>x.origin),v=>v==="internal"),
     conc:share(d.map(x=>x.conc),v=>v>0),non:share(d.map(x=>x.nonhei),v=>v===true),pd:share(d.map(x=>x.pdN),v=>v>0)})},
- {k:"time",t:"Years from the highest degree to the first professorship (as in the thesis)",sh:"Years to professorship",note:"Years from the highest degree (the first PhD; for professors without a PhD, their highest degree) to the first professorship at the hiring university, for people with both years, as in Chapter 4 of the thesis. Box = middle 50%; whiskers = 10th to 90th percentile.",
-  cols:[{k:"group",l:"Group"},{k:"n",l:"With both years",num:1},{k:"med",l:"Median",num:1},{k:"p25",l:"25th pct",num:1},{k:"p75",l:"75th pct",num:1},{k:"mean",l:"Mean",num:1},{k:"min",l:"Min",num:1},{k:"max",l:"Max",num:1}],
+ {k:"time",t:"Years from the PhD to the first professorship",sh:"Years to professorship",note:"Years from the first PhD to the first professorship at the hiring university, for people with both years. Box = middle 50%; whiskers = 10th to 90th percentile.",
+  cols:[{k:"group",l:"Group"},{k:"n",l:"With PhD year",num:1},{k:"med",l:"Median",num:1},{k:"p25",l:"25th pct",num:1},{k:"p75",l:"75th pct",num:1},{k:"mean",l:"Mean",num:1},{k:"min",l:"Min",num:1},{k:"max",l:"Max",num:1}],
   row:(ps,d)=>{const v=d.map(x=>x.yrs).filter(v=>v!=null);return{n:v.length,med:q(v,.5),p25:q(v,.25),p75:q(v,.75),mean:r1(d3.mean(v)),min:d3.min(v),max:d3.max(v),_v:v};},box:1},
- {k:"conc",t:"Positions held at the same time",sh:"Same time",note:"Years from the highest degree to the year before the appointment with positions at two or more institutions (visiting stays, mobility during degrees, internships and traineeships not counted). Purpose of a year: two countries; otherwise two sectors (HEI and outside higher education); otherwise other. “Transition” is not separated yet.",
-  cols:[{k:"group",l:"Group"},{k:"n",l:"With both years",num:1},{k:"any",l:"Any such year %",num:1},{k:"avg",l:"Avg. years (all)",num:1},{k:"avgc",l:"Avg. years (if any)",num:1},{k:"share",l:"Share of post-PhD years %",num:1},{k:"pc",l:"Two countries (of these years) %",num:1},{k:"ps",l:"Two sectors %",num:1},{k:"po",l:"Other %",num:1}],
+ {k:"conc",t:"Positions held at the same time",sh:"Same time",note:"Years from the PhD year to the year before the appointment with positions at two or more institutions (visiting stays, mobility during degrees, internships and traineeships not counted). Purpose of a year: two countries; otherwise two sectors (HEI and outside higher education); otherwise other. “Transition” is not separated yet.",
+  cols:[{k:"group",l:"Group"},{k:"n",l:"With PhD year",num:1},{k:"any",l:"Any such year %",num:1},{k:"avg",l:"Avg. years (all)",num:1},{k:"avgc",l:"Avg. years (if any)",num:1},{k:"share",l:"Share of post-PhD years %",num:1},{k:"pc",l:"Two countries (of these years) %",num:1},{k:"ps",l:"Two sectors %",num:1},{k:"po",l:"Other %",num:1}],
   row:(ps,d)=>{const v=d.filter(x=>x.conc!=null);const c=v.filter(x=>x.conc>0);const yrs=d3.sum(v,x=>Math.max(x.yrs??0,0)),T=d3.sum(v,x=>x.conc);
     return{n:v.length,any:share(v.map(x=>x.conc),x=>x>0),avg:r1(d3.mean(v,x=>x.conc)),avgc:r1(d3.mean(c,x=>x.conc)),share:yrs?Math.round(100*T/yrs):null,
       pc:T?Math.round(100*d3.sum(v,x=>x.cc)/T):null,ps:T?Math.round(100*d3.sum(v,x=>x.cs)/T):null,po:T?Math.round(100*d3.sum(v,x=>x.co)/T):null};}},
  {k:"postdoc",t:"Postdoctoral stage",sh:"Postdoc",note:"Postdoc and fellowship positions before the first professorship. Years = calendar years covered, overlaps counted once.",
   cols:[{k:"group",l:"Group"},{k:"n",l:"People",num:1},{k:"any",l:"Any postdoc %",num:1},{k:"avgn",l:"Avg. positions (if any)",num:1},{k:"medy",l:"Median years (if any)",num:1},{k:"multi",l:"2+ postdocs %",num:1}],
   row:(ps,d)=>{const w=d.filter(x=>x.pdN>0);return{n:d.length,any:share(d.map(x=>x.pdN),v=>v>0),avgn:r1(d3.mean(w,x=>x.pdN)),medy:q(w.map(x=>x.pdY),.5),multi:share(d.map(x=>x.pdN),v=>v>=2)};}},
- {k:"entry",t:"Rank at entry",sh:"Entry rank",note:"Rank of the first professorship at the hiring university. Years = from the highest degree to that appointment (median).",
+ {k:"entry",t:"Rank at entry",sh:"Entry rank",note:"Rank of the first professorship at the hiring university. Years = from the first PhD to that appointment (median).",
   cols:[{k:"group",l:"Group"},{k:"n",l:"People",num:1},{k:"asst",l:"Assistant %",num:1},{k:"assoc",l:"Associate %",num:1},{k:"full",l:"Full %",num:1},{k:"yA",l:"Median yrs (assistant)",num:1},{k:"yS",l:"Median yrs (associate)",num:1},{k:"yF",l:"Median yrs (full)",num:1}],
   row:(ps,d)=>{const e=ps.map(p=>p.entry_rank||null);const y=r=>q(ps.filter(p=>p.entry_rank===r).map(dimOf).map(x=>x.yrs).filter(v=>v!=null),.5);
     return{n:ps.length,asst:share(e,v=>v==="Assistant Professor"),assoc:share(e,v=>v==="Associate Professor"),full:share(e,v=>v==="Full Professor"),yA:y("Assistant Professor"),yS:y("Associate Professor"),yF:y("Full Professor")};}},
@@ -1680,14 +1452,7 @@ const PANELS=[
     const o=d.filter(x=>x.origin);return{n:d.length,phdch:share(d.map(x=>x.phdCH),v=>v===true),top,
       abch:share(ab.map(x=>x.origin),v=>v!=="abroad"),chab:share(ch.map(x=>x.origin),v=>v==="abroad"),
       bar:[["internal",o.filter(x=>x.origin==="internal").length],["ch",o.filter(x=>x.origin==="ch").length],["abroad",o.filter(x=>x.origin==="abroad").length]],
-      _barTxt:o.length?`hiring university ${share(o.map(x=>x.origin),v=>v==="internal")}% / CH ${share(o.map(x=>x.origin),v=>v==="ch")}% / abroad ${share(o.map(x=>x.origin),v=>v==="abroad")}%`:""};},cross:1},
- {k:"seq",t:"Order of the main positions (as in the thesis, Table 12)",sh:"Order of positions",note:"Main positions between the highest degree and the appointment. Each professor is in the first group that fits: no main position; at least one practitioner position; a lower stage after a higher one; otherwise stages in rising order, by the highest stage reached (1 teaching or research assistant, 2 postdoc or fellowship, 3 other positions below the professorship, 4 a professorship elsewhere). Computed with the rules of the Chapter 4 scripts, so the figures for all professors match the thesis. Percent of the row, one decimal.",
-  cols:[{k:"group",l:"Group"},{k:"n",l:"People",num:1},{k:"a",l:"Rising: postdoc %",num:1,dec:1},{k:"b",l:"Rising: below the professorship %",num:1,dec:1},{k:"c",l:"Rising: professorship elsewhere %",num:1,dec:1},{k:"rise",l:"All rising %",num:1,dec:1},{k:"d",l:"Practitioner position %",num:1,dec:1},{k:"e",l:"Lower stage after a higher one %",num:1,dec:1},{k:"f",l:"No main position %",num:1,dec:1}],
-  row:(ps,d)=>{const g=ps.map(p=>p.seq_group||null),s=k=>share1(g,v=>v===SEQG[k]);return{n:ps.length,a:s(0),b:s(1),c:s(2),rise:share1(g,v=>RISING.has(v)),d:s(3),e:s(4),f:s(5)};}},
- {k:"earlier",t:"Professorship held before the appointment (as in the thesis)",sh:"Earlier professorship",note:"A faculty position at another institution before the first professorship at the hiring university, computed with the rules of the Chapter 4 scripts. Abroad includes the few professors who held one both abroad and in Switzerland. The last three columns give the share appointed as full professors.",
-  cols:[{k:"group",l:"Group"},{k:"n",l:"People",num:1},{k:"any",l:"Any %",num:1,dec:1},{k:"ab",l:"Abroad %",num:1,dec:1},{k:"ch",l:"Only in Switzerland %",num:1,dec:1},{k:"fab",l:"Full professor if abroad %",num:1,dec:1},{k:"fch",l:"Full professor if only in Switzerland %",num:1,dec:1},{k:"fno",l:"Full professor if none %",num:1,dec:1}],
-  row:(ps,d)=>{const e=ps.map(p=>p.earlier_prof||"none");const full=f=>share1(ps.filter(f).map(p=>p.entry_rank||null),v=>v==="Full Professor");
-    return{n:ps.length,any:share1(e,v=>v!=="none"),ab:share1(e,v=>v==="Abroad"||v==="Both"),ch:share1(e,v=>v==="Switzerland"),fab:full(p=>p.earlier_prof==="Abroad"||p.earlier_prof==="Both"),fch:full(p=>p.earlier_prof==="Switzerland"),fno:full(p=>!p.earlier_prof)};}}
+      _barTxt:o.length?`hiring university ${share(o.map(x=>x.origin),v=>v==="internal")}% / CH ${share(o.map(x=>x.origin),v=>v==="ch")}% / abroad ${share(o.map(x=>x.origin),v=>v==="abroad")}%`:""};},cross:1}
 ];
 const OCOL={internal:"var(--ink)",ch:"var(--s1)",abroad:"var(--s4)"};
 d3.select("#dimby").selectAll("button").data(DIMBY).join("button").attr("type","button").attr("aria-pressed",d=>d.k===DIM).text(d=>d.l)
@@ -1699,11 +1464,11 @@ function drawDims(){
   d3.select("#dimn").text(`${vis.length} people in the current filters · rows: ${D.l.toLowerCase()} · groups under 10 people in grey italics`);
   DIMT={};
   const grid=d3.select("#dimgrid");grid.selectAll("*").remove();
-  const ORD=["overview","time","seq","earlier","entry","conc","postdoc","sector","lang","mobility","origin"];
+  const ORD=["overview","time","conc","postdoc","entry","sector","lang","mobility","origin"];
   for(const P of [...PANELS].sort((a,b)=>ORD.indexOf(a.k)-ORD.indexOf(b.k))){
     const rows=groups.map(g=>({group:g.group,_all:g.all,_small:g.ps.length<10,...P.row(g.ps,g.ps.map(dimOf))}));
     DIMT[P.k]={title:P.t,cols:P.cols,rows};
-    const card=grid.append("div").attr("class","card dpanel"+(["overview","origin","conc","lang","mobility","seq","earlier"].includes(P.k)?" wide":""));
+    const card=grid.append("div").attr("class","card dpanel"+(["overview","origin","conc","lang","mobility"].includes(P.k)?" wide":""));
     const h=card.append("div").attr("class","phead");h.append("h3").text(P.t);
     const hb=h.append("div").attr("class","btns");
     if(P.box){hb.append("button").attr("type","button").attr("class","pimg").text("PNG").attr("aria-label","Download the box plot as PNG").on("click",function(){const n=card.select("svg.boxp").node();if(n)exportImg(n,"years_to_professorship_by_"+DIM,"download",this);});
@@ -1716,10 +1481,9 @@ function drawDims(){
     tr.selectAll("td").data(r=>P.cols.map(c=>({c,r}))).join("td")
       .attr("class",({c,r})=>[c.num?"n":"",r._small&&!r._all?"small":""].join(" ").trim()||null)
       .html(({c,r})=>{const v=r[c.k];
-        const swv=DIM==="field"?FCOL[v]:DIM==="university"?UCOL[v]:DIM==="career_path"?SVAR[v]:DIM==="seq"?SCOL[v]:null;
+        const swv=DIM==="field"?FCOL[v]:DIM==="university"?UCOL[v]:DIM==="career_path"?SVAR[v]:null;
         if(c.k==="group"&&swv&&!r._all)return `<span class="sw" style="background:var(${swv})"></span>${v}`;
         if(c.bar){const tot=d3.sum(v,x=>x[1]);return tot?`<div class="stack" title="${r._barTxt}">${v.map(([k,n])=>`<i style="width:${100*n/tot}%;background:${OCOL[k]}"></i>`).join("")}</div>`:"–";}
-        if(typeof v==="number"&&c.dec&&c.k!=="n")return v.toFixed(1);
         return v==null||v===""?"–":v;});
     if(P.k==="origin")card.append("p").attr("class","hint").html(`<span class="sw" style="background:${OCOL.internal}"></span>hiring university &nbsp;<span class="sw" style="background:${OCOL.ch}"></span>elsewhere in Switzerland &nbsp;<span class="sw" style="background:${OCOL.abroad}"></span>abroad`);
     if(P.box)drawBox(card,rows);
@@ -1729,13 +1493,13 @@ function drawDims(){
 function drawBox(card,rows){
   const R=rows.filter(r=>r._v&&r._v.length);if(!R.length)return;
   const W=560,L=150,RH=22,Hh=R.length*RH+44;const x=d3.scaleLinear().domain([0,Math.max(10,d3.max(R,r=>d3.max(r._v)))]).nice().range([L,W-12]);
-  const svg=card.append("svg").attr("class","boxp").attr("viewBox",`0 0 ${W} ${Hh}`).attr("role","img").attr("aria-label","Box plot of years from the highest degree to the first professorship by group");
+  const svg=card.append("svg").attr("class","boxp").attr("viewBox",`0 0 ${W} ${Hh}`).attr("role","img").attr("aria-label","Box plot of years from PhD to first appointment by group");
   R.forEach((r,i)=>{const y=i*RH+12,v=[...r._v].sort(d3.ascending),p10=d3.quantile(v,.1),p90=d3.quantile(v,.9);const g=svg.append("g");
     g.append("text").attr("x",L-8).attr("y",y+4).attr("text-anchor","end").text(`${r.group} (${v.length})`);
     g.append("line").attr("class","wh").attr("x1",x(p10)).attr("x2",x(p90)).attr("y1",y).attr("y2",y);
     g.append("rect").attr("class","bx").attr("x",x(r.p25)).attr("width",Math.max(1,x(r.p75)-x(r.p25))).attr("y",y-7).attr("height",14).attr("rx",2);
     g.append("line").attr("class","md").attr("x1",x(r.med)).attr("x2",x(r.med)).attr("y1",y-7).attr("y2",y+7);});
-  svg.append("g").attr("class","ax").attr("transform",`translate(0,${R.length*RH+4})`).call(d3.axisBottom(x).ticks(8).tickSize(4)).append("text").attr("x",(L+W-12)/2).attr("y",34).attr("text-anchor","middle").text("years from the highest degree to the first professorship");
+  svg.append("g").attr("class","ax").attr("transform",`translate(0,${R.length*RH+4})`).call(d3.axisBottom(x).ticks(8).tickSize(4)).append("text").attr("x",(L+W-12)/2).attr("y",34).attr("text-anchor","middle").text("years from the first PhD to the first professorship");
 }
 function drawCross(card,vis){
   const d=vis.map(dimOf);const rowsK=[["ch","PhD in Switzerland",x=>x.phdCH===true],["ab","PhD abroad",x=>x.phdCH===false],["no","No PhD recorded",x=>x.phdCH==null]];
@@ -1753,7 +1517,7 @@ function copyTSV(k,btn){const T=DIMT[k];if(!T)return;let txt=tsvOf(T);if(k==="or
   try{navigator.clipboard.writeText(txt).then(ok,()=>{btn.textContent="Copy failed";});}catch(e){btn.textContent="Copy failed";}}
 function filterText(){const f=[];const D=DIMBY.find(d=>d.k===DIM);f.push(["Compare by",D.l]);
   f.push(["Career paths",[...st.paths].join(", ")]);f.push(["University",st.uni||"All four"]);f.push(["Field",st.field||"All"]);f.push(["Faculty",st.fac?st.fac.replace("|"," · "):"All"]);
-  f.push(["Gender",st.gender||"All"]);f.push(["First professorship",`${st.yfrom}–${st.yto}`]);f.push(["Entry rank",st.rank||"All"]);f.push(["Order of positions",st.seq||"All"]);f.push(["Phase",PHASE==="all"?"All":PHASE+" PhD"]);f.push(["Places",GNAME[GRAN]]);
+  f.push(["Gender",st.gender||"All"]);f.push(["First professorship",`${st.yfrom}–${st.yto}`]);f.push(["Entry rank",st.rank||"All"]);f.push(["Phase",PHASE==="all"?"All":PHASE+" PhD"]);f.push(["Places",GNAME[GRAN]]);
   f.push(["People",people.filter(visible).filter(p=>p.appointment).length]);f.push(["Made",new Date().toISOString().slice(0,10)]);return f;}
 let XLSXlib=null;
 function loadXLSX(){if(window.XLSX)return Promise.resolve(window.XLSX);if(XLSXlib)return XLSXlib;
@@ -1821,14 +1585,13 @@ function currentGraph(){
   if(st.view==="map")return [document.getElementById("map"),"career_map_"+document.getElementById("yr").textContent.replace(/[^0-9+−-]/g,"")];
   if(st.view==="tl")return [document.getElementById("tl"),"timeline_"+[st.sel,st.cmp].filter(Boolean).map(p=>p.id).join("_vs_")];
   if(st.view==="grp")return [document.getElementById("grp"),"group_overview"];
-  if(st.view==="stg")return [document.getElementById("stg"),"stages_before_the_appointment"];
   return [null,""];
 }
 d3.select("#imgdl").on("click",function(){const [n,f]=currentGraph();if(n)exportImg(n,f,"download",this);});
 d3.select("#imgcp").on("click",function(){const [n,f]=currentGraph();if(n)exportImg(n,f,"copy",this);});
 
 function personStats(p){
-  const appt=p.appointment, phd=p.hd_year;   // years are counted from the highest degree, as in Chapter 4
+  const appt=p.appointment, phd=p.phd_year;
   const pre=p.steps.filter(s=>!s.app);
   const countries=new Set(pre.map(s=>s.country_node)).size, insts=new Set(pre.map(s=>s.institution)).size;
   let conc=0,cc=0,cs=0,co=0;
@@ -1847,7 +1610,7 @@ function buildTimeline(){
     const bars=all[pi], g=tl.append("g").attr("transform",`translate(0,${y0})`), stx=personStats(p);
     g.append("text").attr("class","tl-head").attr("x",0).attr("y",14).text(`${p.id} · ${p.university} · ${p.field||""}${p.career_path?" · "+p.career_path:""}`);
     g.append("text").attr("class","tl-meta").attr("x",0).attr("y",31).text(`${p.faculty?p.faculty+" · ":""}${p.phd_year?"first PhD "+p.phd_year:"no PhD year"} · first professorship ${p.appointment??"?"}${p.entry_rank?" ("+p.entry_rank+")":""}`);
-    g.append("text").attr("class","tl-stats").attr("x",0).attr("y",48).text(`Up to the appointment: ${stx.yrs!=null?stx.yrs+" years from the highest degree":"no year for the highest degree"} · ${stx.countries} ${stx.countries===1?"country":"countries"} · ${stx.insts} institutions · ${stx.conc} ${stx.conc===1?"year":"years"} at 2+ institutions${stx.conc?` (two countries ${stx.cc}, two sectors ${stx.cs}, other ${stx.co})`:""}`);
+    g.append("text").attr("class","tl-stats").attr("x",0).attr("y",48).text(`Up to the appointment: ${stx.yrs!=null?stx.yrs+" years from PhD":"no PhD year"} · ${stx.countries} ${stx.countries===1?"country":"countries"} · ${stx.insts} institutions · ${stx.conc} ${stx.conc===1?"year":"years"} at 2+ institutions${stx.conc?` (two countries ${stx.cc}, two sectors ${stx.cs}, other ${stx.co})`:""}`);
     // phase ribbon (PhD start from the CV, or estimated)
     const phd=p.phd_year, segs=[];
     const phs=p.steps.filter(s=>s.type==="PhD").sort((a,b)=>a.year_end-b.year_end)[0];
@@ -1901,7 +1664,7 @@ function buildTimeline(){
   });
   tl.append("g").attr("class","tl-axis").attr("transform",`translate(0,${y0-18})`)
     .call(d3.axisBottom(tlX).ticks(Math.min(12,hi-lo)).tickFormat(v=>st.mode==="cal"?String(v):(v>0?"+":v<0?"−":"")+Math.abs(v)));
-  if(st.mode==="phd"&&ps.some(p=>p.hd_year==null))tl.append("text").attr("class","tl-meta").attr("x",170).attr("y",y0+8).text("People without a year for the highest degree are shown in calendar years.");
+  if(st.mode==="phd"&&ps.some(p=>p.phd_year==null))tl.append("text").attr("class","tl-meta").attr("x",170).attr("y",y0+8).text("People without a PhD year are shown in calendar years.");
   tl.attr("viewBox",`0 0 1000 ${y0+12}`);
 }
 
@@ -1919,14 +1682,14 @@ function browseTo(id){if(!id)return;pick(1,id);d3.select("#q1").property("value"
 d3.select("#browse").on("change",e=>browseTo(e.target.value));
 d3.select("#bprev").on("click",()=>{if(!browseIds.length)return;const i=st.sel?browseIds.indexOf(st.sel.id):0;browseTo(browseIds[(i<=0?browseIds.length:i)-1]);});
 d3.select("#bnext").on("click",()=>{if(!browseIds.length)return;const i=st.sel?browseIds.indexOf(st.sel.id):-1;browseTo(browseIds[(i+1)%browseIds.length]);});
-const _refresh=refreshStatic; refreshStatic=function(){_refresh();fillBrowse();gKey="";sKey="";tblDirty=true;if(st.view==="dim")drawDims();};
+const _refresh=refreshStatic; refreshStatic=function(){_refresh();fillBrowse();gKey="";tblDirty=true;if(st.view==="dim")drawDims();};
 
 // ---------- group overview ----------
 const gc=document.getElementById("grp");
 let gRows=[],gKey="",gX=null,gRowH=3,gH=0; const gTop=24;
 function drawGroup(){
   const vis=people.filter(visible).filter(p=>p.appointment);
-  const span=p=>p.hd_year?p.appointment-p.hd_year:999; // people without a year for the highest degree go last
+  const span=p=>p.phd_year?p.appointment-p.phd_year:999; // people without a PhD year go last
   vis.sort((a,b)=>span(a)-span(b)||byNum(a.id,b.id));
   const W2=1000, rowH=Math.max(2,Math.min(9,Math.floor(640/Math.max(1,vis.length)))), H2=gTop+vis.length*rowH+40;
   const dpr=window.devicePixelRatio||1; gc.width=W2*dpr; gc.height=H2*dpr; gc.style.aspectRatio=`${W2} / ${H2}`;
@@ -1948,7 +1711,7 @@ function drawGroup(){
   if(si>=0){c.strokeStyle=col.appt;c.lineWidth=1.5;c.strokeRect(gX(lo)-3,gTop+si*rowH-1.5,gX(hi)-gX(lo)+6,rowH+2);}
   const font=getComputedStyle(document.body).fontFamily;
   c.fillStyle=col.txt;c.font="12px "+font;c.textAlign="left";
-  c.fillText(`${vis.length} professors in the current filter · sorted by years from the highest degree to the first professorship (no year: at the bottom) · click a row to open the timeline`,60,15);
+  c.fillText(`${vis.length} professors in the current filter · sorted by years from the PhD to the first professorship (no PhD year: at the bottom) · click a row to open the timeline`,60,15);
   c.font="11px "+font;c.textAlign="center";
   for(let r=-30;r<=0;r+=5)c.fillText(r>0?"+"+r:r<0?"−"+(-r):"0",gX(r),gTop+vis.length*rowH+16);
   c.fillText("Years to the first professorship",(gX(lo)+gX(hi))/2,gTop+vis.length*rowH+32);
@@ -1957,11 +1720,10 @@ function drawGroup(){
 function rowAt(e){const r=gc.getBoundingClientRect(),y=(e.clientY-r.top)*gH/r.height,i=Math.floor((y-gTop)/gRowH);return gRows[i]||null;}
 gc.addEventListener("mousemove",e=>{const p=rowAt(e);gc.title=p?`${p.id} · ${p.university} · ${p.field||""}`:"";});
 gc.addEventListener("click",e=>{const p=rowAt(e);if(!p)return;st.sel=p;d3.select("#q1").property("value",p.id);d3.select("#browse").property("value",p.id);setView("tl");});
-matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{gKey="";tlKey="";sKey="";});
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{gKey="";tlKey="";});
 
 function updateTimeline(){
-  if(st.view==="stg"){const k=[[...st.paths].join(),st.uni,st.field,st.fac,st.gender,st.rank,st.yfrom,st.yto,st.seq].join("|");if(k!==sKey){sKey=k;drawStages();}return;}
-  if(st.view==="grp"){const k=[[...st.paths].join(),st.uni,st.field,st.fac,st.gender,st.rank,st.yfrom,st.yto,st.seq,PHASE,st.sel?.id].join("|");if(k!==gKey){gKey=k;drawGroup();}return;}
+  if(st.view==="grp"){const k=[[...st.paths].join(),st.uni,st.field,st.fac,st.gender,st.rank,st.yfrom,st.yto,PHASE,st.sel?.id].join("|");if(k!==gKey){gKey=k;drawGroup();}return;}
   if(st.view!=="tl")return;
   const key=[st.sel?.id,st.cmp?.id,st.mode,GRAN,PHASE,COLBY].join("|");
   if(key!==tlKey){tlKey=key;buildTimeline();}
@@ -1973,67 +1735,6 @@ function updateTimeline(){
   }
 }
 
-
-// ---------- stages before the appointment ----------
-// For each year before the first professorship: in a degree, on a stage (main positions, as in Table 12),
-// in a practitioner or other main position, or nothing recorded. The highest stage counts when positions overlap.
-const STAGEOF={"Teaching/Research assistant":1,"Postdoc":2,"Fellowship":2,"Lecturer":3,"Senior collaborator":3,"Researcher":3,"Privatdozent":3,"Faculty":4};
-const SCAT=[["deg","In a degree","--land-ch"],["s1","Teaching or research assistant","--g1"],["s2","Postdoc or fellowship","--s1"],["s3","Below the professorship","--s3"],["s4","Professorship elsewhere","--pc"],["pr","Practitioner","--ps"],["oth","Other main position","--s5"],["none","Nothing recorded","--paper"]];
-const SBACK=20;
-function stageAt(p,y){
-  let best=0,pr=false,oth=false,deg=false;
-  for(const s of p.steps){
-    if(s.app)continue;const e=s.year_end??s.year_start;if(y<s.year_start||y>e)continue;
-    if(isDeg(s.type)){deg=true;continue;}
-    if(!s.spine)continue;
-    const k=STAGEOF[s.type];if(k){if(k>best)best=k;}else if(s.type==="Practitioner")pr=true;else oth=true;}
-  return best?"s"+best:pr?"pr":oth?"oth":deg?"deg":"none";
-}
-function drawStages(){
-  const g=d3.select("#stg");g.selectAll("*").remove();
-  const vis=people.filter(visible).filter(p=>p.appointment);
-  const W3=1000,H3=440,m={l:56,r:230,t:58,b:50};
-  g.append("text").attr("class","stg-title").attr("x",m.l).attr("y",22).text("What the professors were doing in each year before their first professorship");
-  g.append("text").attr("class","stg-sub").attr("x",m.l).attr("y",41).text(`${vis.length} professors in the current filters · share of professors in each year · main positions only`);
-  if(!vis.length){g.append("text").attr("class","tl-empty").attr("x",W3/2).attr("y",H3/2).attr("text-anchor","middle").text("No professors in the current filters.");d3.select("#stgkey").html("");return;}
-  const keys=SCAT.map(d=>d[0]), col=k=>`var(${SCAT.find(c=>c[0]===k)[2]})`, lab=k=>SCAT.find(c=>c[0]===k)[1];
-  const rows=d3.range(-SBACK,0).map(r=>{const c={r};for(const k of keys)c[k]=0;for(const p of vis)c[stageAt(p,p.appointment+r)]++;for(const k of keys)c[k]/=vis.length;return c;});
-  const series=d3.stack().keys(keys)(rows);
-  const x=d3.scaleLinear().domain([-SBACK,-1]).range([m.l,W3-m.r]);
-  const y=d3.scaleLinear().domain([0,1]).range([H3-m.b,m.t]);
-  const area=d3.area().x(d=>x(d.data.r)).y0(d=>y(d[0])).y1(d=>y(d[1])).curve(d3.curveMonotoneX);
-  g.append("g").selectAll("path").data(series).join("path").attr("d",area).style("fill",d=>col(d.key)).style("stroke","var(--paper)").style("stroke-width",.6)
-    .append("title").text(d=>lab(d.key));
-  // reference line: the median number of years from the highest degree in the current filters
-  const allY=vis.map(p=>p.hd_year!=null?p.appointment-p.hd_year:null).filter(v=>v!=null);
-  const md=allY.length?d3.median(allY):null;
-  if(md!=null&&md>=1&&md<=SBACK){const xm=x(-md);
-    g.append("line").attr("class","stg-ref").attr("x1",xm).attr("x2",xm).attr("y1",m.t).attr("y2",H3-m.b);
-    const lr=xm>(m.l+W3-m.r)/2;   // label on the side of the line with more room
-    g.append("text").attr("class","stg-sub stg-halo").attr("x",lr?xm-5:xm+5).attr("y",m.t+14).attr("text-anchor",lr?"end":"start").text(`median year of the highest degree (${md} years before)`);}
-  // labels for bands of 3% or more in the last year, spread so they do not overlap
-  const last=series.map(sr=>({k:sr.key,v:sr[sr.length-1][1]-sr[sr.length-1][0],c:(sr[sr.length-1][0]+sr[sr.length-1][1])/2})).filter(d=>d.v>=.03);
-  const pos=last.map(d=>({...d,yy:y(d.c)})).sort((a,b)=>b.yy-a.yy);
-  for(let i=1;i<pos.length;i++)if(pos[i-1].yy-pos[i].yy<14)pos[i].yy=pos[i-1].yy-14;
-  const lg=g.append("g").selectAll("g").data(pos).join("g").attr("transform",d=>`translate(${W3-m.r+10},${d.yy})`);
-  lg.append("rect").attr("x",0).attr("y",-6).attr("width",10).attr("height",10).attr("rx",2).style("fill",d=>col(d.k)).style("stroke","var(--rule)");
-  lg.append("text").attr("class","stg-lab").attr("x",15).attr("y",3).text(d=>`${lab(d.k)} ${Math.round(100*d.v)}%`);
-  g.append("text").attr("class","stg-sub").attr("x",W3-m.r+10).attr("y",m.t-10).text("one year before:");
-  g.append("g").attr("class","stg-ax").attr("transform",`translate(0,${H3-m.b})`).call(d3.axisBottom(x).ticks(SBACK).tickFormat(v=>"−"+Math.abs(v)))
-    .append("text").attr("x",(m.l+W3-m.r)/2).attr("y",38).attr("text-anchor","middle").text("years before the first professorship at the hiring university");
-  g.append("g").attr("class","stg-ax").attr("transform",`translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format(".0%")));
-  d3.select("#stgkey").html(SCAT.map(([k,l,v])=>`<span><i class="lg-sw" style="background:var(${v});border:1px solid var(--rule)"></i>${l}</span>`).join(""));
-}
-
-// ---------- footer: version, data, citation ----------
-(function(){const f=document.getElementById("about");if(!f)return;
-  const ver=DATA.version?` · version ${DATA.version}`:"";
-  const doi=DATA.doi?` · <a href="https://doi.org/${DATA.doi}">https://doi.org/${DATA.doi}</a>`:"";
-  f.innerHTML=`<div><b>Professor careers in Switzerland</b>${ver}${doi} · built ${DATA.made} from the coded CVs of ${people.length} professors whose first professorship at ETHZ, UZH, UNIL or USI began in 2017–2025.</div>`+
-    `<div>Part of the PhD thesis of Pınar Eldemir, Università della Svizzera italiana, 2026.${DATA.public?" Public version: professors appear under codes; the names of institutions other than the four universities, position titles and faculties are removed.":""}</div>`+
-    `<div>Figures on this page are for exploration; the thesis figures come from the analysis scripts. Panels marked “as in the thesis” follow the same rules.</div>`+
-    (DATA.doi?`<div>Cite as: Eldemir, P. (2026). <i>${DATA.cite_title}</i> (Version ${DATA.version}) [Computer software]. Zenodo. https://doi.org/${DATA.doi}</div>`:"");})();
-
 // ---------- loop ----------
 let last=performance.now();
 function tick(now){
@@ -2043,7 +1744,63 @@ function tick(now){
   frame(); updateTimeline(); requestAnimationFrame(tick);
 }
 refreshStatic(); fillBrowse(); frame(); requestAnimationFrame(tick);
+
+// ---------- theme toggle, reset, keyboard shortcuts & Chapter 4 presets ----------
+const themeBtn = document.getElementById("themeBtn");
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  themeBtn.textContent = t === "dark" ? "Light mode" : "Dark mode";
+  gKey = ""; tlKey = "";
+}
+const initDark = matchMedia("(prefers-color-scheme: dark)").matches;
+applyTheme(initDark ? "dark" : "light");
+themeBtn.addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+
+function clearPresets(){ document.querySelectorAll(".preset").forEach(b => b.setAttribute("aria-pressed", "false")); }
+function activatePreset(id){ clearPresets(); const b = document.getElementById(id); if(b) b.setAttribute("aria-pressed", "true"); }
+
+document.getElementById("resetAll").addEventListener("click", () => {
+  clearPresets();
+  showAll();
+  setShow("all"); setPhase("all"); setGran("country"); setColby("field"); setMode("cal");
+  st.T = 1995; st.conc = false; document.getElementById("t-conc").checked = false;
+  st.net = true; document.getElementById("t-net").checked = true;
+  setView("map"); setPlay(true);
+});
+
+document.getElementById("pr-arrival").addEventListener("click", () => {
+  activatePreset("pr-arrival"); showAll(); setShow("all"); setPhase("all");
+  setGran("country"); setColby("field"); setMode("rel"); st.T = 0; setPlay(false); setView("map");
+});
+document.getElementById("pr-5yr").addEventListener("click", () => {
+  activatePreset("pr-5yr"); showAll(); setShow("all"); setPhase("all");
+  setGran("country"); setColby("field"); setMode("rel"); st.T = -5; setPlay(false); setView("map");
+});
+document.getElementById("pr-lang").addEventListener("click", () => {
+  activatePreset("pr-lang"); showAll(); setShow("all"); setPhase("all");
+  setGran("lang"); setColby("lang"); setMode("rel"); st.T = -3; setPlay(false); setView("map");
+});
+document.getElementById("pr-rank").addEventListener("click", () => {
+  activatePreset("pr-rank"); showAll(); DIM = "university";
+  d3.select("#dimby").selectAll("button").attr("aria-pressed", x => x.k === DIM);
+  setPlay(false); setView("dim");
+});
+document.getElementById("pr-conc").addEventListener("click", () => {
+  activatePreset("pr-conc"); showAll(); setPhase("all"); setPlay(false); setView("grp");
+});
+
+document.addEventListener("keydown", e => {
+  if(["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if(e.code === "Space"){ e.preventDefault(); playBtn.click(); }
+  if(e.code === "ArrowRight"){ e.preventDefault(); setPlay(false); st.T = Math.min(RANGE[st.mode][1], st.T + 1); }
+  if(e.code === "ArrowLeft"){ e.preventDefault(); setPlay(false); st.T = Math.max(RANGE[st.mode][0], st.T - 1); }
+});
 </script>
+</body>
+</html>
 '''
 
 if __name__ == "__main__":
