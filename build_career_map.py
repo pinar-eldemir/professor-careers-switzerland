@@ -273,7 +273,7 @@ def build(args):
         uni = UNI[pid[:6]]
         fac_code = txt(r.get("academic_faculty_department_2025"))
         fac = FACULTY[uni].get(int(fac_code)) if fac_code and fac_code.isdigit() else None
-        field = FIELD_CODE.get(txt(r.get("field_2025")) or "") or (fac.split("|")[0] if fac else None)
+        field = FIELD_CODE.get(txt(r.get("field")) or txt(r.get("field_2025")) or "") or (fac.split("|")[0] if fac else None)
         appt = year(r.get("first_faculty_appointment_start"))
         entry = ENTRY.get(txt(r.get("first_faculty_appointment_title")) or "", None)
         phd_years = [year(r.get(c)) for c in ["phd_graduation_year", "phd_graduation_year_2", "phd_graduation_year_3"]]
@@ -749,7 +749,8 @@ footer.sitefoot a{color:var(--ink-2);text-decoration:underline;text-underline-of
         </div>
       </div>
       <h1>Paths to the Professorship in Switzerland: Careers in Space and Time</h1>
-      <p class="sub">Interactive companion to Chapter 4 of <em>A Quantitative Approach to Professorial Recruitment and Academic Careers in Switzerland</em> (Pınar Eldemir, USI, 2026). Each mark is one professor moving from their earliest degree to their first professorship. Press <b>Space</b> to play/pause or use the guided thesis views below.</p>
+      <p class="sub" style="margin-top:6px;color:var(--ink);font-weight:500">This interactive map accompanies <b>Chapter 4</b> (<em>“Paths to the professorship in Switzerland: The careers of recruited professors in space and time”</em>) of the PhD dissertation <em>A Quantitative Approach to Professorial Recruitment and Academic Careers in Switzerland</em> by <b>Pınar Eldemir</b> (Faculty of Communication, Culture and Society, Università della Svizzera italiana, December 2026; supervised by Prof. Benedetto Lepori and Prof. Michael Gibbert).</p>
+      <p class="sub" style="margin-top:5px">Each mark is one professor moving from their earliest degree to their first professorship. Press <b>Space</b> to play/pause or use the guided thesis views below.</p>
     </div>
   </header>
 
@@ -973,7 +974,7 @@ const WORLD = /*WORLD*/;
 const PATHS=["Internationals","Transiters","Returners","Nationals","Others"].filter(k=>k!=="Others"||DATA.people.some(p=>p.career_path==="Others"));
 const SHAPE={Internationals:d3.symbolCircle,Transiters:d3.symbolSquare,Returners:d3.symbolTriangle,Nationals:d3.symbolDiamond,Others:d3.symbolCross};
 const SVAR={Internationals:"--s1",Transiters:"--s2",Returners:"--s3",Nationals:"--s4",Others:"--s5"};
-const FCOL={SSH:"--s1",STEM:"--s2",Health:"--s3","SSH/STEM":"--s5"};
+const FCOL={SSH:"--s1",STEM:"--s2",Health:"--s3"};
 const UCOL={ETHZ:"--s1",UZH:"--s2",UNIL:"--s3",USI:"--s4"};
 let COLBY="field";
 const colVar=(p,step)=>COLBY==="university"?UCOL[p.university]:COLBY==="career_path"?(SVAR[p.career_path]||"--s5"):COLBY==="lang"?(step&&step.lang_same===true?"--s1":step&&step.lang_same===false?"--s4":"--s5"):(FCOL[p.field]||"--s5");
@@ -1126,7 +1127,7 @@ d3.select("#rank").on("change",e=>{st.rank=e.target.value;refreshStatic();});
 d3.select("#speed").on("change",e=>st.speed=+e.target.value);
 d3.select("#t-net").on("change",e=>{st.net=e.target.checked;});
 d3.select("#t-conc").on("change",e=>{st.conc=e.target.checked;if(!st.conc){gConc.selectAll("*").remove();gHalo.selectAll("*").remove();}});
-function drawKey(){const m=COLBY==="field"?[["SSH","--s1"],["STEM","--s2"],["Health","--s3"],["SSH/STEM (to decide)","--s5"]].filter(([l])=>l!=="SSH/STEM (to decide)"||people.some(p=>p.field==="SSH/STEM")):COLBY==="university"?UNIS.map(u=>[u,UCOL[u]]):COLBY==="career_path"?PATHS.map(k=>[k,SVAR[k]]):[["In the hiring university’s language area","--s1"],["In another language area","--s4"],["Not coded","--s5"]];
+function drawKey(){const m=COLBY==="field"?[["SSH","--s1"],["STEM","--s2"],["Health","--s3"]]:COLBY==="university"?UNIS.map(u=>[u,UCOL[u]]):COLBY==="career_path"?PATHS.map(k=>[k,SVAR[k]]):[["In the hiring university’s language area","--s1"],["In another language area","--s4"],["Not coded","--s5"]];
   d3.select("#ckey").html(m.map(([l,v])=>`<span><i style="background:var(${v})"></i>${l}</span>`).join(""));}
 function setColby(v){COLBY=v;d3.select("#colby").property("value",v);drawKey();tlKey="";}
 d3.select("#colby").on("change",e=>setColby(e.target.value));
@@ -1375,7 +1376,7 @@ const xOf=(p,y)=>y-offSafe(p);
 function lanes(steps){ // pack overlapping bars in one row into lanes
   const ends=[];for(const s of steps){let k=ends.findIndex(e=>e<s.a);if(k<0){k=ends.length;ends.push(0);}ends[k]=s.b;s.lane=k;}return Math.max(1,ends.length);}
 // ---------- dimensions page ----------
-const DIMBY=[{k:"field",l:"Field",f:p=>p.field||"Not recorded",order:["SSH","STEM","Health","SSH/STEM","Not recorded"]},
+const DIMBY=[{k:"field",l:"Field",f:p=>p.field||"Not recorded",order:["SSH","STEM","Health","Not recorded"]},
   {k:"university",l:"University",f:p=>p.university,order:UNIS},
   {k:"entry",l:"Entry rank",f:entryOf,order:ENTRIES},
   {k:"gender",l:"Gender",f:genderOf,order:["Female","Male","Not recorded"]},
